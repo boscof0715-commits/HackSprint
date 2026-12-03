@@ -10,7 +10,8 @@ A live departure board for one event. See who is leaving, when and from which do
 
 ## Demo
 
-- Attendee pass code: `HACK26` (override with the `PASS_CODE` env var).
+- Attendee pass: enter a first name and the demo ticket `HACK26` (override with the `PASS_CODE` env var). It mints a ticket number for that phone. Tickets `HS-1000` to `HS-1099` are pre-issued and work on one phone only.
+- Safety rules: groups set off with three or more people, or as a pair when both agree. Members share a group code to check at the meeting point. After a trip, "Would you travel with them again?" answers go to the organisers only.
 - Reset the board from the Safety tab with the organiser key (`RESET_KEY` env var, default `RESET-CONVOY`).
 - Sample groups keep the board populated. Anyone who joins is a real person on the same link.
 

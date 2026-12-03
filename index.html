@@ -117,6 +117,16 @@ ul.plain b{color:var(--ink)}
 .live{font:600 11px var(--body);letter-spacing:.02em;padding:2px 8px;border-radius:999px;background:var(--raised);color:var(--muted);margin-left:4px}
 .live.on{color:var(--safe)}
 .live.on::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--safe);margin-right:5px;vertical-align:middle}
+.code{border:1.5px dashed var(--amber);border-radius:14px;padding:12px 14px;display:grid;gap:2px;text-align:center}
+.code span{font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.code b{font:700 26px/1.15 var(--display);color:var(--amber);letter-spacing:.01em}
+.code small{color:var(--muted);font-size:12px}
+.rule{border-left:3px solid var(--amber);padding:2px 0 2px 12px;display:grid;gap:8px;margin:0}
+.card p .ic{vertical-align:-3px;margin-right:4px}
+.yn{display:flex;gap:6px}
+.mini{border:1px solid var(--line);background:none;border-radius:999px;padding:5px 14px;font-weight:700;font-size:13px;color:var(--muted)}
+.mini.yes{background:var(--safe);border-color:var(--safe);color:#04261b}
+.mini.no{background:var(--alert);border-color:var(--alert);color:#2b0704}
 .qr{margin-top:22px;display:flex;align-items:center;gap:14px;color:var(--muted);font-size:13.5px;max-width:300px}
 .qr:empty{display:none}
 .qr svg{flex:none;width:116px;height:116px;border-radius:10px;background:#fff}
@@ -130,7 +140,7 @@ ul.plain b{color:var(--ink)}
     <p>Convoy is a live departure board for one event. See who is leaving, when and from which door, then join with one tap and travel as a group.</p>
     <ol>
       <li><div><b>Browse privately</b><span>The board shows times, meeting points and headcounts. Never names.</span></div></li>
-      <li><div><b>Join with your attendee pass</b><span>Organisers issue the pass at check-in, so every group is made of people from the event.</span></div></li>
+      <li><div><b>Join with your attendee pass</b><span>Each pass is tied to a named ticket and one phone, so every trip is traceable. Groups set off with three or more.</span></div></li>
       <li><div><b>Leave together, check in at home</b><span>Station groups, walking groups and shared rides. The trip stays open until you mark yourself home.</span></div></li>
     </ol>
     <div class="qr" id="qr"></div>

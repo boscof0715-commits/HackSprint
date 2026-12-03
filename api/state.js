@@ -15,17 +15,21 @@ const TYPES = ["station", "walk", "ride"];
 let mem = null, blobUrl = null, synced = 0, chain = Promise.resolve();
 const rid = (p) => p + Math.random().toString(36).slice(2, 10);
 const rnd = (a) => a[Math.floor(Math.random() * a.length)];
+const CODE_A = ["Amber", "Teal", "Coral", "Indigo", "Olive", "Silver", "Scarlet", "Violet"];
+const CODE_B = ["Fox", "Heron", "Otter", "Lynx", "Wren", "Badger", "Hare", "Swift"];
+const mkCode = () => `${rnd(CODE_A)} ${rnd(CODE_B)} ${10 + Math.floor(Math.random() * 90)}`;
+const MIN_GROUP = 3;
 const clean = (s, n) => String(s ?? "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, n);
 
 function bots(n) {
   return [...NAMES].sort(() => Math.random() - 0.5).slice(0, n)
-    .map((name) => ({ k: "b:" + name, n: name, bot: true, onward: rnd(ONWARD), th: 1 + Math.floor(Math.random() * 14) }));
+    .map((name) => ({ k: "b:" + name, n: name, bot: true, pairOk: true, onward: rnd(ONWARD), th: 1 + Math.floor(Math.random() * 14) }));
 }
 function seedDeps() {
   const t = Date.now();
   const d = (type, to, inMin, nBots, o = {}) => ({
     id: rid("s"), seed: true, nBots, type, to, at: t + inMin * MIN, meet: o.meet || MEETS[0], cap: o.cap || null,
-    stepfree: !!o.stepfree, info: o.info || "", fare: o.fare || 0, started: 0, members: bots(nBots),
+    stepfree: !!o.stepfree, info: o.info || "", fare: o.fare || 0, started: 0, code: mkCode(), members: bots(nBots),
   });
   return [
     d("station", "King's Cross St Pancras", 6, 7, { stepfree: true, info: "12 min walk, step-free route checked by organisers" }),
@@ -38,7 +42,9 @@ function seedDeps() {
     d("ride", "Brixton", 35, 1, { meet: MEETS[2], cap: 4, fare: 24, info: "One car, fare split evenly" }),
   ];
 }
-const freshState = (users = {}) => ({ rv: 0, deps: seedDeps(), users, blocks: {}, reports: [] });
+const freshState = (users = {}) => ({ rv: 0, deps: seedDeps(), users, blocks: {}, reports: [], feedback: [], tickets: {}, tseq: 2000 });
+// A group may set off with three or more people, or as a pair only when both have agreed.
+const canGo = (d) => d.members.length >= MIN_GROUP || (d.members.length === 2 && d.members.every((m) => m.pairOk));
 
 async function persist() {
   mem.rv++;
@@ -71,7 +77,7 @@ function normalize(s) {
     const real = d.members.filter((m) => !m.bot).length;
     if (d.seed) {
       if (real === 0 && (d.started || d.at < now - 2 * MIN)) {
-        d.at = now + (20 + Math.floor(Math.random() * 20)) * MIN; d.started = 0;
+        d.at = now + (20 + Math.floor(Math.random() * 20)) * MIN; d.started = 0; d.code = mkCode();
         d.members = bots(Math.max(1, Math.min(d.nBots || 2, d.cap ? d.cap - 1 : 9, 1 + Math.floor(Math.random() * 3))));
         changed = true;
       }
@@ -87,25 +93,25 @@ function view(s, uid) {
   const now = Date.now(), me = s.users[uid], mine = (d) => d.members.some((m) => m.uid === uid);
   const blocked = (me && s.blocks[me.pid]) || [];
   const deps = s.deps.filter((d) => !d.started || mine(d)).map((d) => {
-    const left = (d.at - now) / MIN, isMine = mine(d);
+    const left = (d.at - now) / MIN, isMine = mine(d), myFb = (isMine && d.members.find((m) => m.uid === uid).fb) || {};
     const here = (m) => (m.bot ? !!d.started || left < m.th : !!m.here);
     const home = (m) => (m.bot ? (d.started && now - d.started > (20 + m.th * 5) * 1000 ? d.started + (20 + m.th * 5) * 1000 : 0) : m.home || 0);
     return {
       id: d.id, type: d.type, to: d.to, at: d.at, meet: d.meet, cap: d.cap, stepfree: d.stepfree, info: d.info, fare: d.fare,
       started: d.started || 0, joined: d.members.length, here: d.members.filter(here).length, mine: isMine,
       flagged: d.members.some((m) => blocked.includes(m.k)),
-      members: isMine ? d.members.map((m) => ({ k: m.k, n: m.n, here: here(m), onward: m.onward, home: home(m), me: m.uid === uid, blocked: blocked.includes(m.k) })) : undefined,
+      need: Math.max(0, MIN_GROUP - d.members.length), canGo: canGo(d), code: isMine ? d.code : undefined,
+      members: isMine ? d.members.map((m) => ({ k: m.k, n: m.n, here: here(m), onward: m.onward, home: home(m), me: m.uid === uid, blocked: blocked.includes(m.k), pairOk: !!m.pairOk, fb: myFb[m.k] })) : undefined,
     };
   });
-  return { now, me: { pass: !!me?.pass, name: me?.name || "" }, deps };
+  return { now, me: { pass: !!me?.pass, name: me?.name || "", ticket: me?.ticket || "", passAt: me?.passAt || 0 }, deps };
 }
 
 function leaveAll(s, uid) { s.deps.forEach((d) => { d.members = d.members.filter((m) => m.uid !== uid); }); }
 function addMember(s, d, uid, b) {
   const u = s.users[uid];
-  if (b.name) u.name = clean(b.name, 20);
   leaveAll(s, uid);
-  d.members.push({ k: u.pid, uid, n: u.name || "Guest", here: false, onward: ONWARD.includes(b.onward) ? b.onward : ONWARD[0], home: 0 });
+  d.members.push({ k: u.pid, uid, n: u.name || "Guest", here: false, onward: ONWARD.includes(b.onward) ? b.onward : ONWARD[0], home: 0, pairOk: false });
 }
 
 function apply(s, uid, b) {
@@ -114,10 +120,27 @@ function apply(s, uid, b) {
   const myDep = s.deps.find((d) => d.members.some((m) => m.uid === uid));
   const meIn = myDep && myDep.members.find((m) => m.uid === uid);
   switch (b.op) {
-    case "pass":
-      if (clean(b.code, 20).toUpperCase() !== PASS_CODE) return "badcode";
-      u.pass = true; return;
-    case "name": u.name = clean(b.name, 20); if (meIn) meIn.n = u.name || "Guest"; return;
+    case "pass": {
+      // The pass is tied to one named ticket and one phone. HS-1000 to HS-1099 are pre-issued tickets;
+      // the demo code mints a fresh ticket so anyone can try it.
+      if (u.pass) return;
+      const name = clean(b.name, 20), c = clean(b.code, 20).toUpperCase();
+      s.tickets ||= {};
+      if (!name && (c === PASS_CODE || /^HS-10\d\d$/.test(c))) return "noname";
+      let ref;
+      if (c === PASS_CODE) { s.tseq = (s.tseq || 2000) + 1; ref = "HS-" + s.tseq; }
+      else if (/^HS-10\d\d$/.test(c)) { if (s.tickets[c] && s.tickets[c] !== u.pid) return "used"; ref = c; }
+      else return "badcode";
+      if (!name) return "noname";
+      s.tickets[ref] = u.pid; u.pass = true; u.ticket = ref; u.passAt = Date.now(); u.name = name; return;
+    }
+    case "pairok": if (meIn) meIn.pairOk = !!b.on; return;
+    case "feedback": {
+      const k = clean(b.k, 40);
+      if (!meIn || !meIn.home || k === u.pid || !myDep.members.some((m) => m.k === k)) return;
+      (meIn.fb ||= {})[k] = !!b.ok;
+      (s.feedback ||= []).push({ at: Date.now(), dep: myDep.id, by: u.pid, about: k, ok: !!b.ok }); s.feedback = s.feedback.slice(-500); return;
+    }
     case "onward": if (meIn && ONWARD.includes(b.onward)) meIn.onward = b.onward; return;
     case "join": {
       if (!u.pass) return "pass";
@@ -135,12 +158,13 @@ function apply(s, uid, b) {
       const type = TYPES.includes(b.type) ? b.type : "station", ride = type === "ride";
       const d = { id: rid("u"), seed: false, type, to, at: Date.now() + Math.max(5, Math.min(90, +b.inMin || 15)) * MIN,
         meet: MEETS.includes(b.meet) ? b.meet : MEETS[0], cap: ride ? 4 : null, stepfree: !!b.stepfree,
-        info: ride ? "One car, fare split evenly" : "Route set by the group starter", fare: ride ? 22 : 0, started: 0, members: [] };
+        info: ride ? "One car, fare split evenly" : "Route set by the group starter", fare: ride ? 22 : 0, started: 0, code: mkCode(), members: [] };
       s.deps.push(d); addMember(s, d, uid, b); return;
     }
     case "leave": leaveAll(s, uid); return;
     case "here": if (meIn) meIn.here = !!b.on; return;
-    case "setoff": if (myDep && !myDep.started) { myDep.started = Date.now(); myDep.members.forEach((m) => { m.here = true; }); } return;
+    case "setoff": if (myDep && !myDep.started) {
+      if (!canGo(myDep)) return "few"; myDep.started = Date.now(); myDep.members.forEach((m) => { m.here = true; }); } return;
     case "home": if (meIn) meIn.home = Date.now(); return;
     case "block": {
       const k = clean(b.k, 40); if (!k || k === u.pid) return;
@@ -149,7 +173,7 @@ function apply(s, uid, b) {
     case "report": s.reports.push({ at: Date.now(), dep: myDep?.id || null, by: u.pid }); s.reports = s.reports.slice(-200); return;
     case "reset": {
       if (clean(b.key, 40) !== RESET_KEY) return "badkey";
-      const users = s.users; mem = freshState(users); mem.rv = s.rv; return;
+      const users = s.users; mem = freshState(users); mem.rv = s.rv; mem.tickets = s.tickets || {}; mem.tseq = s.tseq || 2000; mem.feedback = s.feedback || []; return;
     }
     default: return "op";
   }
