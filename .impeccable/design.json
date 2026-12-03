@@ -1,0 +1,811 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-03T19:21:56.779Z",
+  "title": "Design System: sameway",
+  "extensions": {
+    "colorMeta": {
+      "commute-ground": {
+        "role": "neutral",
+        "displayName": "Ground (Commute)",
+        "canonical": "#FFFFFF",
+        "cssVar": "--bg",
+        "tonalRamp": [
+          "#3B3C3D",
+          "#777778",
+          "#B2B2B3",
+          "#EDEEEE",
+          "#FFFFFF",
+          "#FFFFFF",
+          "#FFFFFF",
+          "#FFFFFF"
+        ]
+      },
+      "commute-raise": {
+        "role": "neutral",
+        "displayName": "Raise (Commute)",
+        "canonical": "#F3F4F5",
+        "cssVar": "--raise",
+        "tonalRamp": [
+          "#393A3B",
+          "#717274",
+          "#AAABAC",
+          "#E2E3E4",
+          "#F5F6F7",
+          "#F8F9F9",
+          "#FBFBFC",
+          "#FEFEFE"
+        ]
+      },
+      "commute-raise-2": {
+        "role": "neutral",
+        "displayName": "Raise 2 (Commute)",
+        "canonical": "#E9EBED",
+        "cssVar": "--raise-2",
+        "tonalRamp": [
+          "#37383A",
+          "#6D6E70",
+          "#A3A5A7",
+          "#D9DBDD",
+          "#EDEEF0",
+          "#F2F3F4",
+          "#F7F8F9",
+          "#FDFDFD"
+        ]
+      },
+      "commute-ink": {
+        "role": "primary",
+        "displayName": "Ink (Commute)",
+        "canonical": "#14161A",
+        "cssVar": "--ink",
+        "tonalRamp": [
+          "#0C0D10",
+          "#0E1013",
+          "#111316",
+          "#131519",
+          "#3C3E41",
+          "#757779",
+          "#AEAFB0",
+          "#E7E8E8"
+        ]
+      },
+      "commute-mute": {
+        "role": "neutral",
+        "displayName": "Mute (Commute)",
+        "canonical": "#555B64",
+        "cssVar": "--mute",
+        "tonalRamp": [
+          "#191B1E",
+          "#2B2E34",
+          "#3D4249",
+          "#50555E",
+          "#72777F",
+          "#9B9FA4",
+          "#C5C7CA",
+          "#EEEFF0"
+        ]
+      },
+      "commute-faint": {
+        "role": "neutral",
+        "displayName": "Faint (Commute)",
+        "canonical": "#8A9099",
+        "cssVar": "--faint",
+        "tonalRamp": [
+          "#242629",
+          "#43464B",
+          "#62666D",
+          "#81878F",
+          "#9EA3AA",
+          "#BABEC3",
+          "#D7D9DC",
+          "#F3F4F5"
+        ]
+      },
+      "commute-line": {
+        "role": "neutral",
+        "displayName": "Line (Commute)",
+        "canonical": "#E1E4E8",
+        "cssVar": "--line",
+        "tonalRamp": [
+          "#353639",
+          "#696B6E",
+          "#9DA0A3",
+          "#D2D4D8",
+          "#E6E9EC",
+          "#EDEFF2",
+          "#F5F6F7",
+          "#FCFCFD"
+        ]
+      },
+      "commute-bus": {
+        "role": "secondary",
+        "displayName": "Bus Red (Commute)",
+        "canonical": "#D9381E",
+        "cssVar": "--m-bus",
+        "tonalRamp": [
+          "#331410",
+          "#661F15",
+          "#982A19",
+          "#CA351D",
+          "#E05A45",
+          "#E98A7B",
+          "#F2BBB2",
+          "#FBEBE8"
+        ]
+      },
+      "commute-tube": {
+        "role": "secondary",
+        "displayName": "Tube Blue (Commute)",
+        "canonical": "#0B6E99",
+        "cssVar": "--m-tube",
+        "tonalRamp": [
+          "#0A1F29",
+          "#0A374B",
+          "#0B4F6D",
+          "#0B678F",
+          "#3587AA",
+          "#70AAC3",
+          "#ABCDDC",
+          "#E7F1F5"
+        ]
+      },
+      "commute-walk": {
+        "role": "secondary",
+        "displayName": "Walk Purple (Commute)",
+        "canonical": "#7A3E9D",
+        "cssVar": "--m-walk",
+        "tonalRamp": [
+          "#20152A",
+          "#3C224D",
+          "#572E70",
+          "#723A93",
+          "#915FAE",
+          "#B18EC6",
+          "#D1BDDD",
+          "#F2ECF5"
+        ]
+      },
+      "commute-cab": {
+        "role": "secondary",
+        "displayName": "Cab Green (Commute)",
+        "canonical": "#1F8A5B",
+        "cssVar": "--m-cab",
+        "tonalRamp": [
+          "#0E241D",
+          "#134330",
+          "#186242",
+          "#1E8155",
+          "#459E77",
+          "#7CBA9F",
+          "#B2D7C7",
+          "#E9F3EF"
+        ]
+      },
+      "commute-rail": {
+        "role": "secondary",
+        "displayName": "Rail Amber (Commute)",
+        "canonical": "#B35F06",
+        "cssVar": "--m-rail",
+        "tonalRamp": [
+          "#2C1C0C",
+          "#55300A",
+          "#7E4508",
+          "#A75907",
+          "#C07A31",
+          "#D2A16D",
+          "#E5C8AA",
+          "#F7EFE6"
+        ]
+      },
+      "commute-ok": {
+        "role": "tertiary",
+        "displayName": "Verified Green (Commute)",
+        "canonical": "#18794A",
+        "cssVar": "--ok",
+        "tonalRamp": [
+          "#0D2119",
+          "#103C28",
+          "#145637",
+          "#177146",
+          "#409069",
+          "#78B195",
+          "#B0D1C1",
+          "#E8F2ED"
+        ]
+      },
+      "commute-ok-soft": {
+        "role": "tertiary",
+        "displayName": "Verified Soft (Commute)",
+        "canonical": "#E3F3EA",
+        "cssVar": "--ok-soft",
+        "tonalRamp": [
+          "#353939",
+          "#6A726F",
+          "#9FAAA5",
+          "#D3E2DA",
+          "#E8F5EE",
+          "#EFF8F3",
+          "#F5FBF8",
+          "#FCFEFD"
+        ]
+      },
+      "commute-warn": {
+        "role": "tertiary",
+        "displayName": "Pending Amber (Commute)",
+        "canonical": "#8F5300",
+        "cssVar": "--warn",
+        "tonalRamp": [
+          "#25190A",
+          "#452B07",
+          "#653C04",
+          "#864E01",
+          "#A2702C",
+          "#BD9A6A",
+          "#D9C4A8",
+          "#F4EEE5"
+        ]
+      },
+      "commute-warn-soft": {
+        "role": "tertiary",
+        "displayName": "Pending Soft (Commute)",
+        "canonical": "#FFF1D9",
+        "cssVar": "--warn-soft",
+        "tonalRamp": [
+          "#3B3936",
+          "#777167",
+          "#B2A999",
+          "#EDE1CA",
+          "#FFF3E0",
+          "#FFF7E9",
+          "#FFFAF2",
+          "#FFFEFB"
+        ]
+      },
+      "commute-bad": {
+        "role": "tertiary",
+        "displayName": "Alarm Red (Commute)",
+        "canonical": "#C0262D",
+        "cssVar": "--bad",
+        "tonalRamp": [
+          "#2E1013",
+          "#5B171B",
+          "#871E23",
+          "#B3242B",
+          "#CB4B51",
+          "#DA8084",
+          "#E9B5B7",
+          "#F9E9EA"
+        ]
+      },
+      "commute-bad-soft": {
+        "role": "tertiary",
+        "displayName": "Alarm Soft (Commute)",
+        "canonical": "#FDE7E7",
+        "cssVar": "--bad-soft",
+        "tonalRamp": [
+          "#3B3739",
+          "#766C6E",
+          "#B1A2A2",
+          "#ECD7D7",
+          "#FDEBEB",
+          "#FEF1F1",
+          "#FEF7F7",
+          "#FFFDFD"
+        ]
+      },
+      "late-ground": {
+        "role": "neutral",
+        "displayName": "Ground (Late night)",
+        "canonical": "#0F1115",
+        "cssVar": "--bg",
+        "tonalRamp": [
+          "#0B0C0F",
+          "#0C0E11",
+          "#0D0F12",
+          "#0F1114",
+          "#383A3D",
+          "#727476",
+          "#ADADAF",
+          "#E7E7E8"
+        ]
+      },
+      "late-raise": {
+        "role": "neutral",
+        "displayName": "Raise (Late night)",
+        "canonical": "#181B21",
+        "cssVar": "--raise",
+        "tonalRamp": [
+          "#0D0E11",
+          "#101216",
+          "#14161B",
+          "#171A20",
+          "#404247",
+          "#78797D",
+          "#B0B1B3",
+          "#E8E8E9"
+        ]
+      },
+      "late-raise-2": {
+        "role": "neutral",
+        "displayName": "Raise 2 (Late night)",
+        "canonical": "#22262E",
+        "cssVar": "--raise-2",
+        "tonalRamp": [
+          "#0F1014",
+          "#15171C",
+          "#1A1E24",
+          "#20242C",
+          "#484B52",
+          "#7E8085",
+          "#B3B5B7",
+          "#E9E9EA"
+        ]
+      },
+      "late-ink": {
+        "role": "primary",
+        "displayName": "Ink (Late night)",
+        "canonical": "#F1F2F4",
+        "cssVar": "--ink",
+        "tonalRamp": [
+          "#38393B",
+          "#707173",
+          "#A8A9AB",
+          "#E0E1E3",
+          "#F3F4F6",
+          "#F7F7F9",
+          "#FAFBFB",
+          "#FEFEFE"
+        ]
+      },
+      "late-mute": {
+        "role": "neutral",
+        "displayName": "Mute (Late night)",
+        "canonical": "#A3A9B3",
+        "cssVar": "--mute",
+        "tonalRamp": [
+          "#292B2E",
+          "#4E5157",
+          "#73777F",
+          "#989EA7",
+          "#B3B8C0",
+          "#C9CDD2",
+          "#DFE2E5",
+          "#F6F6F7"
+        ]
+      },
+      "late-faint": {
+        "role": "neutral",
+        "displayName": "Faint (Late night)",
+        "canonical": "#737A85",
+        "cssVar": "--faint",
+        "tonalRamp": [
+          "#1F2125",
+          "#393C42",
+          "#52575F",
+          "#6B727C",
+          "#8B919A",
+          "#ADB1B8",
+          "#CFD1D5",
+          "#F1F2F3"
+        ]
+      },
+      "late-line": {
+        "role": "neutral",
+        "displayName": "Line (Late night)",
+        "canonical": "#262A32",
+        "cssVar": "--line",
+        "tonalRamp": [
+          "#101114",
+          "#16191D",
+          "#1D2026",
+          "#24282F",
+          "#4B4F55",
+          "#808287",
+          "#B5B6B9",
+          "#E9EAEA"
+        ]
+      },
+      "late-bus": {
+        "role": "secondary",
+        "displayName": "Bus Red (Late night)",
+        "canonical": "#FF6A4D",
+        "cssVar": "--m-bus",
+        "tonalRamp": [
+          "#3B1E1A",
+          "#773529",
+          "#B24C39",
+          "#ED6348",
+          "#FF846C",
+          "#FFA897",
+          "#FFCCC2",
+          "#FFF0ED"
+        ]
+      },
+      "late-tube": {
+        "role": "secondary",
+        "displayName": "Tube Blue (Late night)",
+        "canonical": "#43AEE0",
+        "cssVar": "--m-tube",
+        "tonalRamp": [
+          "#152C37",
+          "#23536A",
+          "#317B9E",
+          "#3FA2D1",
+          "#63BCE5",
+          "#91D0ED",
+          "#BFE3F4",
+          "#ECF7FC"
+        ]
+      },
+      "late-walk": {
+        "role": "secondary",
+        "displayName": "Walk Purple (Late night)",
+        "canonical": "#B98AE6",
+        "cssVar": "--m-walk",
+        "tonalRamp": [
+          "#2D2438",
+          "#58436D",
+          "#8262A2",
+          "#AD81D6",
+          "#C59EEA",
+          "#D6BAF0",
+          "#E7D7F6",
+          "#F8F3FD"
+        ]
+      },
+      "late-cab": {
+        "role": "secondary",
+        "displayName": "Cab Green (Late night)",
+        "canonical": "#43C487",
+        "cssVar": "--m-cab",
+        "tonalRamp": [
+          "#153025",
+          "#235D43",
+          "#318A61",
+          "#3FB77E",
+          "#63CE9C",
+          "#91DCB9",
+          "#BFEBD6",
+          "#ECF9F3"
+        ]
+      },
+      "late-rail": {
+        "role": "secondary",
+        "displayName": "Rail Amber (Late night)",
+        "canonical": "#F0A045",
+        "cssVar": "--m-rail",
+        "tonalRamp": [
+          "#382918",
+          "#704D26",
+          "#A87133",
+          "#E09541",
+          "#F3B065",
+          "#F6C792",
+          "#FADEBF",
+          "#FEF6EC"
+        ]
+      },
+      "late-ok": {
+        "role": "tertiary",
+        "displayName": "Verified Green (Late night)",
+        "canonical": "#4CCB8A",
+        "cssVar": "--ok",
+        "tonalRamp": [
+          "#173126",
+          "#276044",
+          "#378F63",
+          "#47BD81",
+          "#6BD49E",
+          "#96E1BA",
+          "#C2EDD7",
+          "#EDFAF3"
+        ]
+      },
+      "late-ok-soft": {
+        "role": "tertiary",
+        "displayName": "Verified Soft (Late night)",
+        "canonical": "#12261C",
+        "cssVar": "--ok-soft",
+        "tonalRamp": [
+          "#0C1010",
+          "#0E1714",
+          "#0F1E17",
+          "#11241B",
+          "#3B4B43",
+          "#74807A",
+          "#AEB5B1",
+          "#E7E9E8"
+        ]
+      },
+      "late-warn": {
+        "role": "tertiary",
+        "displayName": "Pending Amber (Late night)",
+        "canonical": "#F3B455",
+        "cssVar": "--warn",
+        "tonalRamp": [
+          "#392D1B",
+          "#71562D",
+          "#AA7F3E",
+          "#E2A850",
+          "#F5C172",
+          "#F8D39B",
+          "#FBE5C5",
+          "#FEF8EE"
+        ]
+      },
+      "late-warn-soft": {
+        "role": "tertiary",
+        "displayName": "Pending Soft (Late night)",
+        "canonical": "#2A2112",
+        "cssVar": "--warn-soft",
+        "tonalRamp": [
+          "#100F0E",
+          "#18150F",
+          "#201A10",
+          "#281F12",
+          "#4F473B",
+          "#827D74",
+          "#B6B3AE",
+          "#EAE9E7"
+        ]
+      },
+      "late-bad": {
+        "role": "tertiary",
+        "displayName": "Alarm Red (Late night)",
+        "canonical": "#FF7A75",
+        "cssVar": "--bad",
+        "tonalRamp": [
+          "#3B2122",
+          "#773C3B",
+          "#B25754",
+          "#ED726E",
+          "#FF918D",
+          "#FFB1AE",
+          "#FFD1D0",
+          "#FFF2F1"
+        ]
+      },
+      "late-bad-soft": {
+        "role": "tertiary",
+        "displayName": "Alarm Soft (Late night)",
+        "canonical": "#2C1616",
+        "cssVar": "--bad-soft",
+        "tonalRamp": [
+          "#110D0F",
+          "#191011",
+          "#211313",
+          "#2A1515",
+          "#503E3E",
+          "#837777",
+          "#B7AFAF",
+          "#EAE8E8"
+        ]
+      }
+    },
+    "themes": {
+      "selector": "html[data-track]",
+      "values": {
+        "commute": "Daylight platform: white ground, ink strokes",
+        "late": "1am bus stop: ink-night ground, light strokes, lifted mode colours"
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Countdown",
+        "purpose": "My trip minutes-to-leave only (72px mobile, 96px desktop)."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Page and flow titles; detail time at 44px."
+      },
+      "time": {
+        "displayName": "Time",
+        "purpose": "Departure times and headcounts in rows; always tabular 800."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Destinations, stop titles, member names."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Running text, 15px/1.45."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Filter, field and meta labels; sentence case."
+      }
+    },
+    "shadows": [
+      {
+        "name": "toast-lift",
+        "value": "0 10px 28px rgba(0, 0, 0, .28)",
+        "purpose": "Toasts only; content surfaces are flat."
+      },
+      {
+        "name": "focus-halo",
+        "value": "0 0 0 3px var(--sel)",
+        "purpose": "Focused inputs."
+      }
+    ],
+    "strokes": [
+      {
+        "name": "rule",
+        "value": "1.5px",
+        "purpose": "All borders and dividers."
+      },
+      {
+        "name": "mode-line",
+        "value": "6px",
+        "purpose": "Stop lines, row segments, member strands."
+      },
+      {
+        "name": "strip-branch",
+        "value": "4.5px (6.5px selected)",
+        "purpose": "Route-strip branches, 45 degree peel."
+      },
+      {
+        "name": "strip-trunk",
+        "value": "8px",
+        "purpose": "Route-strip origin trunk."
+      },
+      {
+        "name": "icon",
+        "value": "2px round caps, 24px grid",
+        "purpose": "Authored inline SVG icons."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease",
+        "value": "cubic-bezier(.16, 1, .3, 1)",
+        "purpose": "All transitions and entrances."
+      },
+      {
+        "name": "track-switch",
+        "value": "background-color .25s, color .25s",
+        "purpose": "Commute/Late night flip."
+      },
+      {
+        "name": "sheet-rise",
+        "value": "translateY(28px) to 0, .32s",
+        "purpose": "Sheets and toasts entering; reduced-motion skips."
+      },
+      {
+        "name": "branch-dim",
+        "value": "opacity .2s to .25",
+        "purpose": "Non-selected route-strip branches."
+      },
+      {
+        "name": "press",
+        "value": "scale(.98), .12s",
+        "purpose": "Button press."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "560px"
+      },
+      {
+        "name": "sheet-dialog",
+        "value": "720px"
+      },
+      {
+        "name": "desktop",
+        "value": "960px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Main action: join, verify, check in.",
+      "html": "<button class=\"ds-btn\">Join this group</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 18px;border-radius:10px;border:1.5px solid var(--rule,#14161A);background:var(--rule,#14161A);color:var(--on-ink,#fff);font:750 15px/1 \"Hanken Grotesk\", system-ui, sans-serif;transition:transform .12s cubic-bezier(.16,1,.3,1)}.ds-btn:active{transform:scale(.98)}.ds-btn:focus-visible{outline:2.5px solid var(--m-tube,#0B6E99);outline-offset:2px}"
+    },
+    {
+      "name": "Line Button",
+      "kind": "button",
+      "refersTo": "button-line",
+      "description": "Secondary action alongside a primary.",
+      "html": "<button class=\"ds-btn-line\">Leave quietly</button>",
+      "css": ".ds-btn-line{display:inline-flex;align-items:center;min-height:48px;padding:0 18px;border-radius:10px;border:1.5px solid var(--rule,#14161A);background:transparent;color:var(--ink,#14161A);font:750 15px/1 \"Hanken Grotesk\", system-ui, sans-serif}.ds-btn-line:hover{background:var(--raise,#F3F4F5)}.ds-btn-line:focus-visible{outline:2.5px solid var(--m-tube,#0B6E99);outline-offset:2px}"
+    },
+    {
+      "name": "Filter Chip",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Toggle filter; mode chips lead with a colour dash.",
+      "html": "<div class=\"ds-chips\"><button class=\"ds-chip\" aria-pressed=\"true\">Any</button><button class=\"ds-chip\" aria-pressed=\"false\"><span class=\"ds-dash\" style=\"background:var(--m-bus,#D9381E)\"></span>Bus</button></div>",
+      "css": ".ds-chips{display:flex;gap:6px}.ds-chip{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line,#E1E4E8);background:transparent;color:var(--ink,#14161A);font:600 14px/1 \"Hanken Grotesk\", system-ui, sans-serif}.ds-chip:hover{border-color:var(--faint,#8A9099)}.ds-chip[aria-pressed=\"true\"]{background:var(--rule,#14161A);border-color:var(--rule,#14161A);color:var(--on-ink,#fff);font-weight:700}.ds-chip:focus-visible{outline:2.5px solid var(--m-tube,#0B6E99);outline-offset:2px}.ds-dash{width:10px;height:4px;border-radius:2px}"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Form field; 16px text, Tube Blue focus.",
+      "html": "<label class=\"ds-field\"><span>Meeting point</span><input class=\"ds-input\" placeholder=\"Station entrance\"></label>",
+      "css": ".ds-field{display:grid;gap:6px;font:700 13px \"Hanken Grotesk\", system-ui, sans-serif;color:var(--ink,#14161A)}.ds-input{min-height:48px;padding:11px 13px;border-radius:10px;border:1.5px solid var(--line,#E1E4E8);background:var(--bg,#fff);color:var(--ink,#14161A);font:400 16px \"Hanken Grotesk\", system-ui, sans-serif}.ds-input:hover{border-color:var(--faint,#8A9099)}.ds-input:focus{outline:none;border-color:var(--m-tube,#0B6E99);box-shadow:0 0 0 3px var(--sel,rgba(11,110,153,.18))}"
+    },
+    {
+      "name": "Bottom Tabs",
+      "kind": "nav",
+      "refersTo": null,
+      "description": "Mobile navigation; current tab has a 3px ink bar on the top rule.",
+      "html": "<nav class=\"ds-tabs\"><button class=\"ds-tab\" aria-current=\"page\">Departures</button><button class=\"ds-tab\">My trip</button><button class=\"ds-tab\">Verify</button><button class=\"ds-tab\">Safety</button></nav>",
+      "css": ".ds-tabs{display:grid;grid-template-columns:repeat(4,1fr);border-top:1.5px solid var(--rule,#14161A);background:var(--bg,#fff)}.ds-tab{position:relative;height:64px;border:0;background:none;font:600 12px \"Hanken Grotesk\", system-ui, sans-serif;color:var(--mute,#555B64)}.ds-tab:hover{color:var(--ink,#14161A)}.ds-tab:focus-visible{outline:2.5px solid var(--m-tube,#0B6E99);outline-offset:-3px}.ds-tab[aria-current=\"page\"]{color:var(--ink,#14161A);font-weight:800}.ds-tab[aria-current=\"page\"]::before{content:\"\";position:absolute;top:-1.5px;left:22%;right:22%;height:3px;background:var(--rule,#14161A);border-radius:0 0 3px 3px}"
+    },
+    {
+      "name": "Panel",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "Flat ruled container; never nested.",
+      "html": "<section class=\"ds-panel\"><b>Trusted contact</b><p>Stays on this device.</p></section>",
+      "css": ".ds-panel{border:1.5px solid var(--line,#E1E4E8);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px;font:400 15px/1.45 \"Hanken Grotesk\", system-ui, sans-serif;color:var(--ink,#14161A)}.ds-panel p{margin:0;color:var(--mute,#555B64)}"
+    },
+    {
+      "name": "Departure Row",
+      "kind": "custom",
+      "refersTo": "departure-row",
+      "description": "Mode segment, big tabular time, destination, headcount.",
+      "html": "<button class=\"ds-row\" style=\"--c:var(--m-bus,#D9381E)\"><span class=\"ds-seg\"></span><span><span class=\"ds-time\">23:42</span><span class=\"ds-until\">in 12 min</span></span><span><span class=\"ds-dest\">Peckham Rye</span><span class=\"ds-meet\">N89 stop R, Trafalgar Sq</span></span><span class=\"ds-count\"><b>3</b><span>going</span></span></button>",
+      "css": ".ds-row{display:grid;grid-template-columns:6px 74px minmax(0,1fr) 62px;column-gap:12px;align-items:center;width:100%;min-height:76px;padding:12px 4px;border:0;border-bottom:1.5px solid var(--line,#E1E4E8);background:none;text-align:left;font-family:\"Hanken Grotesk\", system-ui, sans-serif;color:var(--ink,#14161A);font-variant-numeric:tabular-nums}.ds-row:hover{background:var(--raise,#F3F4F5)}.ds-row:focus-visible{outline:2.5px solid var(--m-tube,#0B6E99);outline-offset:2px}.ds-row>span>span{display:block}.ds-seg{align-self:stretch;width:6px;border-radius:3px;background:var(--c)}.ds-time{font-size:26px;font-weight:800;line-height:1;letter-spacing:-.03em}.ds-until,.ds-meet{font-size:12.5px;color:var(--mute,#555B64);margin-top:3px}.ds-dest{font-weight:750;font-size:15px}.ds-count{text-align:right}.ds-count b{display:block;font-size:24px;font-weight:800;line-height:1}.ds-count span{font-size:11.5px;color:var(--mute,#555B64)}"
+    },
+    {
+      "name": "Stop Line",
+      "kind": "custom",
+      "refersTo": null,
+      "description": "Vertical line of stops for verification, detail and trip progress.",
+      "html": "<ol class=\"ds-stops\" style=\"--stroke:var(--m-tube,#0B6E99)\"><li class=\"done\"><b>ID document</b><span>Passed</span></li><li class=\"now\"><b>Face check</b><span>In progress</span></li><li class=\"todo\"><b>Ticket</b><span>Not started</span></li></ol>",
+      "css": ".ds-stops{list-style:none;margin:0;padding:0;font-family:\"Hanken Grotesk\", system-ui, sans-serif;color:var(--ink,#14161A)}.ds-stops>li{position:relative;padding:0 0 22px 36px;min-height:44px}.ds-stops>li:last-child{padding-bottom:0}.ds-stops>li::before{content:\"\";position:absolute;left:9px;top:0;bottom:0;width:6px;background:var(--stroke)}.ds-stops>li:first-child::before{top:10px}.ds-stops>li:last-child::before{bottom:auto;height:10px}.ds-stops>li::after{content:\"\";position:absolute;left:2px;top:2px;width:20px;height:20px;border-radius:50%;background:var(--bg,#fff);border:4px solid var(--stroke);box-sizing:border-box}.ds-stops>li.done::after{background:var(--stroke);box-shadow:inset 0 0 0 3px var(--bg,#fff)}.ds-stops>li.now::after{width:24px;height:24px;left:0;top:0;border-width:5px}.ds-stops>li.now::before{background:linear-gradient(var(--stroke) 0 12px,var(--line,#E1E4E8) 12px)}.ds-stops>li.todo::after{border-color:var(--line,#E1E4E8)}.ds-stops>li.todo::before{background:var(--line,#E1E4E8)}.ds-stops b{display:block;font-weight:750;font-size:15px}.ds-stops span{display:block;color:var(--mute,#555B64);font-size:13.5px}.ds-stops>li.todo>b{color:var(--mute,#555B64)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Line Diagram",
+    "overview": "Your way home is a line; groups are lines that run alongside yours and peel off where they leave. The whole app is drawn in schematic transit-diagram grammar on a flat ground: thick mode-coloured strokes, white-filled stop circles, 1.5px rules, and big tabular departure times. Nothing floats, nothing glows; hierarchy comes from stroke weight, ink weight and the time.\n\nTwo tracks are two lightings of the same diagram, switched on `html[data-track]`. Commute is a daylight platform: white ground, near-black ink. Late night is a 1am bus stop: ink-night ground, light strokes, mode colours lifted so they read to dark-adapted eyes. Every token flips together; layout and geometry never change between tracks.\n\nDensity is moderate and one-handed: 48px controls, 76px departure rows, sticky top bar, bottom tabs on mobile that move into the top bar at 960px.",
+    "keyCharacteristics": [
+      "Mode colour is stroke and label only, never a fill behind text.",
+      "Stops are circles on a 6px line: filled = done, hollow = pending, larger ring = now, dashed line = left.",
+      "Times in Hanken Grotesk 800 with tabular numerals are the loudest element on every screen.",
+      "Flat ground, ruled with 1.5px lines; no content shadows, no gradients as decoration.",
+      "Selecting a line highlights its stroke and dims the others."
+    ],
+    "rules": [
+      {
+        "name": "The Stroke-Only Rule",
+        "body": "Mode colour appears as a line, a 6px segment, a stop ring, a tag outline or label text. It never fills a surface behind text.",
+        "section": "colors"
+      },
+      {
+        "name": "The Twin Token Rule",
+        "body": "Every colour is authored once per track under `html[data-track]`. Components reference the custom property (`--ink`, `--m-bus`), never a track-specific hex.",
+        "section": "colors"
+      },
+      {
+        "name": "The Time Is The Headline Rule",
+        "body": "On any departure, the leave time is set larger and heavier than its destination. Never demote it to meta.",
+        "section": "typography"
+      },
+      {
+        "name": "The Ruled Not Raised Rule",
+        "body": "Separate content with a 1.5px rule or a Raise tone. A shadow on a card, row or panel is off-system.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** draw every journey, group and progress state as a stroke with stops; reuse the stop-line primitive rather than inventing a stepper.",
+      "**Do** key every colour off `html[data-track]` tokens so Commute and Late night flip together.",
+      "**Do** set times in 800 weight with tabular numerals, larger than the destination.",
+      "**Do** separate content with 1.5px rules and keep controls at 48px or taller.",
+      "**Do** label simulated verification and sample data visibly (Pending Amber dot, dashed sample tag)."
+    ],
+    "donts": [
+      "**Don't** fill a surface with a mode colour behind text; mode colour is line and label only.",
+      "**Don't** put shadows on content surfaces; the toast is the only lifted element.",
+      "**Don't** use decorative gradients; gradients appear only as technical stroke patterns (dashed struck lines, select chevrons, skeleton shimmer).",
+      "**Don't** nest panels inside panels.",
+      "**Don't** use TfL roundels or official line marks; the mode colours are our own."
+    ]
+  }
+}

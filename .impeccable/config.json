@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "css/verify.css"
+        ],
+        "createdAt": "2026-12-03T19:17:23.092Z",
+        "reason": "Claude triage: lines 75-76 are 26px L-shaped viewfinder corner brackets on the camera document frame, not card side-tab accents"
+      }
+    ]
+  }
+}
