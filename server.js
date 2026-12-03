@@ -16,7 +16,7 @@ http.createServer(async (req, res) => {
   const path = new URL(req.url, "http://x").pathname;
   if (path === "/api/state") {
     let raw = "";
-    for await (const chunk of req) { raw += chunk; if (raw.length > 200000) break; }
+    for await (const chunk of req) { raw += chunk; if (raw.length > 500000) break; }
     try { req.body = raw ? JSON.parse(raw) : {}; } catch { req.body = {}; }
     res.status = (code) => { res.statusCode = code; return res; };
     res.json = (obj) => { res.setHeader("Content-Type", "application/json"); res.end(JSON.stringify(obj)); };

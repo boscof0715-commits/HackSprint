@@ -23,6 +23,13 @@ Other details:
 - Organiser view: Safety tab, "Organiser sign-in", key `RESET-CONVOY` (override with `RESET_KEY`). It shows passes, groups, check-ins, reports and "would not travel again" answers, and can revoke a pass or clear the board.
 - Set `SAMPLE_GROUPS=1` to pre-fill the board with sample groups for testing alone.
 
+## Shared rides and payment
+
+- The ride leader enters the Uber price and uploads a screenshot of it. Anyone with a pass can see the screenshot before asking to join.
+- Asking to join a ride means authorising a hold of up to half the fare (the share if only two ride).
+- At set-off each rider is charged an equal share and the total is paid back to the leader, who booked and paid Uber in their own app.
+- **This is a simulated ledger. No bank, card or Uber API is connected and no money moves.** Uber has no public API that lets a third-party app pay for a ride, so the leader pays Uber and Convoy reimburses the leader. To make it real, replace `settle()` in `api/state.js` with a payment provider that holds and routes the money (for example Stripe Connect, or Open Banking payments), so Convoy never holds funds itself.
+
 ## Work on it together
 
 Everyone on the team edits the same repo. Three ways in, easiest first:

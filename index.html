@@ -135,6 +135,9 @@ img.av{object-fit:cover;display:block}
 .req small{display:block;color:var(--muted);font-size:12px}
 .shot{width:100%;max-height:300px;object-fit:cover;border-radius:14px;border:1px solid var(--line)}
 .shot.empty{height:150px;display:grid;place-items:center;color:var(--muted);background:var(--raised)}
+.fare{display:grid;gap:10px}
+.fare .shot{max-height:340px;object-fit:contain;background:#000}
+p.rule{color:var(--muted);font-size:13.5px}
 .badge{display:inline-block;min-width:18px;padding:1px 5px;border-radius:999px;background:var(--amber);color:#201503;font-size:11px;margin-left:5px}
 .tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
 .tile{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}
@@ -165,6 +168,7 @@ nav{grid-template-columns:none!important;grid-auto-flow:column;grid-auto-columns
   </aside>
   <main class="phone" id="app"></main>
   <input type="file" id="photoIn" accept="image/*" capture="user" hidden>
+  <input type="file" id="shotIn" accept="image/*" hidden>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script src="app.js"></script>

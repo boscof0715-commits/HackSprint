@@ -58,8 +58,20 @@ function accept(s, d, r) {
   d.requests = d.requests.filter((x) => x !== r);
   if (isFull(d) || d.started) return false;
   leaveAll(s, r.uid);
-  d.members.push({ k: r.k, uid: r.uid, n: r.n, here: false, onward: r.onward, home: 0, pairOk: false });
+  d.members.push({ k: r.k, uid: r.uid, n: r.n, here: false, onward: r.onward, home: 0, pairOk: false, auth: r.auth || 0 });
   return true;
+}
+// Shared rides: the leader books and pays the ride in their own app and posts a screenshot of the quoted price.
+// Each rider authorises a hold of at most half the fare (the share if only two ride) when they ask to join.
+// At set-off every rider is charged an equal share and the leader is paid back. This file only keeps the ledger:
+// moving real money goes through a payment provider (see README), never through this code.
+const money = (n) => Math.round(n * 100) / 100;
+const maxShare = (d) => money(d.fare / 2);
+function settle(d) {
+  if (d.type !== "ride" || !d.fare) return;
+  const each = money(d.fare / d.members.length);
+  d.members.forEach((m) => { m.paid = m.k === d.leader ? 0 : each; });
+  d.pay = { each, riders: d.members.length, back: money(each * (d.members.length - 1)), at: Date.now() };
 }
 const canGo = (d) => d.members.length >= MIN_GROUP || (d.members.length === 2 && d.members.every((m) => m.pairOk));
 
@@ -126,9 +138,10 @@ function view(s, uid) {
       started: d.started || 0, joined: d.members.length, here: d.members.filter(here).length, mine: isMine,
       flagged: d.members.some((m) => blocked.includes(m.k)),
       need: Math.max(0, MIN_GROUP - d.members.length), canGo: canGo(d), code: isMine ? d.code : undefined,
+      hasShot: !!d.shot, maxShare: d.fare ? maxShare(d) : 0, pay: isMine ? d.pay || null : undefined,
       requested: (d.requests || []).some((r) => r.uid === uid), leaderMe: !!me && d.leader === me.pid,
       requests: me && d.leader === me.pid ? (d.requests || []).map((r) => ({ k: r.k, n: r.n, at: r.at, onward: r.onward, ph: phAt(r) })) : undefined,
-      members: isMine ? d.members.map((m) => ({ k: m.k, n: m.n, here: here(m), onward: m.onward, home: home(m), me: m.uid === uid, blocked: blocked.includes(m.k), pairOk: !!m.pairOk, fb: myFb[m.k], leader: m.k === d.leader, ph: phAt(m) })) : undefined,
+      members: isMine ? d.members.map((m) => ({ k: m.k, n: m.n, here: here(m), onward: m.onward, home: home(m), me: m.uid === uid, blocked: blocked.includes(m.k), pairOk: !!m.pairOk, fb: myFb[m.k], leader: m.k === d.leader, ph: phAt(m), auth: m.auth || 0, paid: m.paid || 0 })) : undefined,
     };
   });
   return { now, me: { pass: !!me?.pass, name: me?.name || "", ticket: me?.ticket || "", passAt: me?.passAt || 0, photoAt: me?.photoAt || 0,
@@ -148,7 +161,7 @@ function adminView(s) {
     stats: { passes: Object.values(s.users).filter((u) => u.pass).length, inGroups: real.length,
       travelling: real.filter((x) => x.d.started && !x.m.home).length, home: real.filter((x) => x.m.home).length },
     trips: s.deps.filter((d) => d.members.some((m) => !m.bot)).map((d) => ({ title: titleOf(d), at: d.at, started: d.started || 0, code: d.code,
-      leader: who(d.leader).n, pending: (d.requests || []).length, samples: d.members.filter((m) => m.bot).length,
+      leader: who(d.leader).n, pending: (d.requests || []).length, fare: d.fare || 0, pay: d.pay || null, samples: d.members.filter((m) => m.bot).length,
       members: d.members.filter((m) => !m.bot).map((m) => ({ n: m.n, t: byPid[m.k]?.ticket || "", here: !!m.here, home: m.home || 0 })) })),
     reports: (s.reports || []).slice(-30).reverse().map((r) => ({ at: r.at, by: who(r.by), trip: titleOf(s.deps.find((d) => d.id === r.dep) || { type: "station", to: "No group" }) })),
     concerns: (s.feedback || []).filter((f) => !f.ok).slice(-30).reverse().map((f) => ({ at: f.at, about: who(f.about), by: who(f.by) })),
@@ -196,6 +209,10 @@ function apply(s, uid, b) {
       if (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(ph) || ph.length > 90000) return "badphoto";
       u.photo = ph; u.photoAt = Date.now(); return;
     }
+    case "getshot": {
+      const d = s.deps.find((x) => x.id === b.id);
+      b.out = { shot: u.pass && d ? d.shot || "" : "" }; return;
+    }
     case "getphoto": {
       const k = clean(b.k, 40), owner = Object.values(s.users).find((x) => x.pid === k);
       const allowed = k === u.pid || s.deps.some((d) => (d.members.some((m) => m.uid === uid) && d.members.some((m) => m.k === k))
@@ -211,8 +228,10 @@ function apply(s, uid, b) {
       if ((d.declined || []).includes(u.pid)) return "declined";
       const theirBlocks = d.members.some((m) => !m.bot && (s.blocks[m.k] || []).includes(u.pid));
       if (isFull(d) || theirBlocks) return "full";
+      if (d.type === "ride" && d.fare && !b.auth) return "auth";
       dropRequests(s, uid);
-      d.requests.push({ k: u.pid, uid, n: u.name || "Guest", at: Date.now(), onward: ONWARD.includes(b.onward) ? b.onward : ONWARD[0] });
+      d.requests.push({ k: u.pid, uid, n: u.name || "Guest", at: Date.now(), onward: ONWARD.includes(b.onward) ? b.onward : ONWARD[0],
+        auth: d.type === "ride" && d.fare ? maxShare(d) : 0 });
       u.declined = ""; return;
     }
     case "cancel": dropRequests(s, uid); return;
@@ -239,15 +258,18 @@ function apply(s, uid, b) {
       const to = clean(b.to, 40); if (!to) return "empty";
       if (s.deps.length >= 60) return "busy";
       const type = TYPES.includes(b.type) ? b.type : "station", ride = type === "ride";
+      const fare = ride ? money(+b.fare) : 0, shot = ride ? String(b.shot || "") : "";
+      if (ride && !(fare >= 3 && fare <= 500)) return "fare";
+      if (ride && (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(shot) || shot.length > 300000)) return "shot";
       const d = { id: rid("u"), seed: false, type, to, at: Date.now() + Math.max(5, Math.min(90, +b.inMin || 15)) * MIN,
         meet: MEETS.includes(b.meet) ? b.meet : MEETS[0], cap: ride ? 4 : null, stepfree: !!b.stepfree,
-        info: ride ? "One car, fare split evenly" : "Route set by the group starter", fare: ride ? 22 : 0, started: 0, code: mkCode(), members: [], requests: [], leader: u.pid };
+        info: ride ? "One car, fare split evenly" : "Route set by the group starter", fare, shot, started: 0, code: mkCode(), members: [], requests: [], leader: u.pid };
       s.deps.push(d); addMember(s, d, uid, b); d.leader = u.pid; return;
     }
     case "leave": leaveAll(s, uid); dropRequests(s, uid); return;
     case "here": if (meIn) meIn.here = !!b.on; return;
     case "setoff": if (myDep && !myDep.started) {
-      if (!canGo(myDep)) return "few"; myDep.started = Date.now(); myDep.requests = []; myDep.members.forEach((m) => { m.here = true; }); } return;
+      if (!canGo(myDep)) return "few"; myDep.started = Date.now(); myDep.requests = []; settle(myDep); myDep.members.forEach((m) => { m.here = true; }); } return;
     case "home": if (meIn) meIn.home = Date.now(); return;
     case "block": {
       const k = clean(b.k, 40); if (!k || k === u.pid) return;
@@ -269,7 +291,7 @@ async function handle(req) {
     const uid = clean(b.uid, 64); if (uid.length < 16) return { ok: false, err: "uid" };
     const s = await load(true); normalize(s);
     const err = apply(s, uid, b);
-    if (b.op === "getphoto" || b.op === "admin") return { ok: !err, err: err || null, ...(b.out || {}) };
+    if (b.op === "getphoto" || b.op === "getshot" || b.op === "admin") return { ok: !err, err: err || null, ...(b.out || {}) };
     await persist();
     return { ok: !err, err: err || null, ...(b.out || {}), ...view(mem, uid) };
   }
