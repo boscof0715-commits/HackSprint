@@ -12,10 +12,12 @@ A live departure board for one event. See who is leaving, when and from which do
 
 The board starts empty. Every group on it is made by a real person.
 
-1. **Presenter:** open the link, tap "Start a departure", activate a pass (first name plus ticket code `HACK26`), take a venue photo, and create the group. You are its leader.
-2. **Audience:** open the same link, tap the group, activate a pass, take a photo inside the venue and tap "Ask to join".
+1. **Presenter:** open the link, tap "Start a departure", check in (see below), take a venue photo, and create the group. You are its leader.
+2. **Audience:** open the same link, scan the venue poster QR code, tap the group, add a first name, take a photo inside the venue and tap "Ask to join".
 3. **Presenter:** requests appear at the top of "My group" with each person's name and photo. Accept or decline.
 4. Everyone in the group sees the same group code. Set off once three people are in (or two who both agree), then check in with "I'm home safe".
+
+Check-in: people prove they are at the event by scanning the Sameway QR code shown inside the venue. On a laptop, tap the QR code in the left panel to show the poster full screen. The QR link carries the venue code (`?v=HACK26`), so nobody types anything except a first name. Typing the code by hand is the fallback. In production the code would rotate every minute so a forwarded link stops working.
 
 Other details:
 

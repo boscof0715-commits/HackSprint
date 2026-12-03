@@ -25,9 +25,13 @@ const S={
   me:{name:"",contact:"",onward:ONWARD[0],pass:false,ticket:"",passAt:0,photoAt:0,pendingId:null},
   photo:ls.get("convoy-photo")||"",photoDraft:"",okey:"",org:null,
   deps:[],loaded:false,live:false,
-  draft:{type:"station",to:"",inMin:"15",meet:MEETS[0],stepfree:false,fare:"",shot:""},authFor:null,code:"",pname:"",codeErr:"",rkey:""
+  draft:{type:"station",to:"",inMin:"15",meet:MEETS[0],stepfree:false,fare:"",shot:""},authFor:null,code:"",pname:"",codeErr:"",rkey:"",viaQR:false,manual:false
 };
 try{const s=JSON.parse(ls.get("convoy-me")||"null");if(s){S.me.contact=s.contact||"";if(ONWARD.includes(s.onward))S.me.onward=s.onward}}catch(e){}
+// The venue QR code carries the check-in code in its link. Read it once, remember it, and tidy the address bar.
+try{const qv=new URLSearchParams(location.search).get("v");
+  if(qv){S.code=qv.toUpperCase().slice(0,20);S.viaQR=true;ls.set("convoy-venue",S.code);history.replaceState(null,"",location.pathname)}
+  else{const sv=ls.get("convoy-venue");if(sv){S.code=sv;S.viaQR=true}}}catch(e){}
 const save=()=>ls.set("convoy-me",JSON.stringify({contact:S.me.contact,onward:S.me.onward}));
 
 // ---- server sync ----
@@ -200,8 +204,8 @@ function groupView(){
 function safetyView(){
   return `<div class="lead"><h2>Safety</h2></div>
   <div class="card" style="${S.me.pass?"border-color:var(--safe)":""}"><div class="dest">${ic("shield")}${S.me.pass?"Attendee pass active":"No attendee pass yet"}</div>
-    ${S.me.pass?`<dl class="kv"><dt>Ticket</dt><dd>${esc(S.me.ticket)}</dd><dt>Name on ticket</dt><dd>${esc(S.me.name)}</dd><dt>Activated</dt><dd>${hhmm(S.me.passAt)}, on this phone only</dd></dl>`:""}
-    <p>The pass is tied to one named ticket and one phone. Your name comes from the ticket, so nobody can pick a new one. The organisers know who holds each pass.</p>
+    ${S.me.pass?`<dl class="kv"><dt>Pass number</dt><dd>${esc(S.me.ticket)}</dd><dt>Name</dt><dd>${esc(S.me.name)}</dd><dt>Checked in</dt><dd>${hhmm(S.me.passAt)}, on this phone only</dd></dl>`:""}
+    <p>You get a pass by scanning the Sameway QR code inside the venue, so only people who are really here can join groups. One pass per phone, and your name is locked once it is set.</p>
     ${S.me.pass?"":'<button class="btn" data-act="pass">Enter pass code</button>'}</div>
   <div class="card"><h3>Your venue photo</h3>
     <div class="req">${S.photo&&S.me.photoAt?`<img class="av big" src="${esc(S.photo)}" alt="">`:'<div class="av big">?</div>'}<div><p>${S.me.photoAt?"Taken at "+hhmm(S.me.photoAt)+". ":""}A photo of you inside the venue. Only a group leader you ask to join, and then your group, can see it.</p>
@@ -213,7 +217,7 @@ function safetyView(){
     <li><b>Private browsing.</b> The board shows counts, never names or faces.</li>
     <li><b>Never two strangers alone.</b> Groups set off with three or more, or as a pair only when both agree.</li>
     <li><b>Group code.</b> Everyone in your group shows the same code at the meeting point.</li>
-    <li><b>Traceable.</b> Every pass belongs to a named ticket, and every trip is logged for the organisers.</li>
+    <li><b>Traceable.</b> Every pass comes from a check-in at the venue, and every trip is logged for the organisers.</li>
     <li><b>Fixed times.</b> Groups leave on the minute, so you can still make your train if nobody joins.</li>
     <li><b>Quiet exit.</b> Leave or block without anyone being told.</li>
     <li><b>Open until home.</b> The trip closes only when you check in.</li></ul></div>
@@ -246,13 +250,20 @@ function sheetHTML(){
     ${d.mine?'<button class="btn" data-act="tab" data-v="group">Open my group</button>':full(d)?'<button class="btn" disabled>Car is full</button>':
       d.requested?'<button class="btn" disabled>Request pending</button><button class="btn line" data-act="cancel">Cancel my request</button>':
       `<button class="btn" data-act="join" data-id="${esc(d.id)}">Ask to join</button>`}
-    <p>This is a private group. The leader sees your first name and a photo of you taken inside the venue, then accepts or declines. Everyone inside holds a pass tied to a named ticket.${d.need&&!d.mine?" This group sets off once it has three people.":""}</p>`;
+    <p>This is a private group. The leader sees your first name and a photo of you taken inside the venue, then accepts or declines. Everyone inside checked in at the venue.${d.need&&!d.mine?" This group sets off once it has three people.":""}</p>`;
   }else if(S.sheet==="pass"){
-    b=`<h3>Activate your attendee pass</h3><p>Your pass is tied to your ${EVENT.name} ticket and to this phone. In the live version, door staff activate it when they scan your ticket, and your name is filled in from the booking.</p>
-    <label class="f" for="pname">First name on your ticket<input type="text" id="pname" data-bind-s="pname" value="${esc(S.pname)}" placeholder="e.g. Alex" maxlength="20" autocomplete="off"></label>
-    <label class="f" for="code">Ticket code<input type="text" id="code" data-bind-s="code" value="${esc(S.code)}" placeholder="Demo ticket: HACK26" autocomplete="off" autocapitalize="characters"></label>
+    // Scanning the QR code inside the venue is the check-in. Typing a code is only the fallback.
+    b=S.viaQR&&!S.manual?`<h3>You're checked in at ${EVENT.name}</h3><p>You scanned the ${EVENT.name} code inside the venue, so we know you are here. Add your first name and you are ready.</p>
+    <label class="f" for="pname">Your first name<input type="text" id="pname" data-bind-s="pname" value="${esc(S.pname)}" placeholder="e.g. Alex" maxlength="20" autocomplete="off"></label>
     ${S.codeErr?`<p style="color:var(--alert)">${esc(S.codeErr)}</p>`:""}
-    <button class="btn" data-act="passok">Activate pass</button>`;
+    <button class="btn" data-act="passok">Get my pass</button>
+    <button class="link" data-act="manual" style="align-self:center">Enter a code by hand instead</button>`
+    :`<h3>Scan the code at the venue</h3><p>Look for the Sameway QR code on the posters and screens inside ${EVENT.name}. Scanning it with your phone camera checks you in. Only people who are here can join groups.</p>
+    <p>Can't scan? Ask staff for the venue code and type it here.</p>
+    <label class="f" for="pname">Your first name<input type="text" id="pname" data-bind-s="pname" value="${esc(S.pname)}" placeholder="e.g. Alex" maxlength="20" autocomplete="off"></label>
+    <label class="f" for="code">Venue code<input type="text" id="code" data-bind-s="code" value="${esc(S.manual?S.code:"")}" placeholder="Shown on the venue posters" autocomplete="off" autocapitalize="characters"></label>
+    ${S.codeErr?`<p style="color:var(--alert)">${esc(S.codeErr)}</p>`:""}
+    <button class="btn" data-act="passok">Get my pass</button>`;
   }else if(S.sheet==="create"){const f=S.draft;
     b=`<h3>Start a departure</h3><p>It goes on the board with a fixed time. You lead the group and approve everyone who asks to join. Others see the headcount, not your name.</p>
     <label class="f" for="d-type">Type<select id="d-type" data-draft="type">${Object.keys(TYPE).map(k=>`<option value="${k}"${f.type===k?" selected":""}>${TYPE[k].label}</option>`).join("")}</select></label>
@@ -340,12 +351,14 @@ const ACT={
   revoke:async e=>{const v=await api("revoke",{key:S.okey,pid:e.dataset.pid});if(v.admin){S.org=v.admin;toast("Pass revoked. They are removed from every group.")}},
   orgreset:async()=>{const v=await api("reset",{key:S.okey});if(v.ok){toast("Board cleared.");const a=await api("admin",{key:S.okey});if(a.admin)S.org=a.admin}},
   pass:()=>{S.sheet="pass"},
-  passok:async()=>{const v=await api("pass",{code:S.code,name:S.pname});
+  manual:()=>{S.manual=true;S.code="";S.codeErr=""},
+  poster:()=>{document.getElementById("poster").hidden=!document.getElementById("poster").hidden},
+  passok:async()=>{const v=await api("pass",{code:S.code,name:S.pname});if(v.ok){S.manual=false}
     if(v.ok){S.codeErr="";S.sheet=null;toast("Attendee pass active.");await proceed()}
     else if(v.err==="revoked")S.codeErr="This pass was revoked by the organisers. Speak to the organiser desk.";
-    else if(v.err==="badcode")S.codeErr="That ticket code is not valid for this event. Ask at the organiser desk.";
-    else if(v.err==="noname")S.codeErr="Enter the first name on your ticket.";
-    else if(v.err==="used")S.codeErr="That ticket is already active on another phone. Ask at the organiser desk."},
+    else if(v.err==="badcode"){S.codeErr="That code is not valid for this event. Scan the QR code inside the venue, or ask staff.";S.manual=true}
+    else if(v.err==="noname")S.codeErr="Enter your first name.";
+    else if(v.err==="used")S.codeErr="That code is already in use on another phone. Ask staff for help."},
   create:()=>{S.pending="create";return proceed()},
   createok:async()=>{const f=S.draft;if(!f.to.trim()){toast(ERR.empty);return}
     if(f.type==="ride"){const n=parseFloat(String(f.fare).replace(/[£,\s]/g,""));if(!(n>=3&&n<=500)){toast(ERR.fare);return}if(!f.shot){toast(ERR.shot);return}}
@@ -395,7 +408,9 @@ document.getElementById("shotIn").addEventListener("change",async ev=>{
   render();
 });
 
-// Scan-to-join code for the big screen.
-(function(){const el=document.getElementById("qr");if(!el||typeof qrcode!=="function"||!/^https?:/.test(location.protocol))return;
-  try{const q=qrcode(0,"M");q.addData(location.origin+location.pathname);q.make();
-    el.innerHTML=q.createSvgTag({cellSize:4,margin:2})+"<span>Scan to open the board on your phone</span>"}catch(e){}})();
+// The venue poster: one QR code that opens the board and checks the person in. Tap it to show it full screen.
+(function(){const el=document.getElementById("qr"),big=document.getElementById("posterqr");
+  if(!el||typeof qrcode!=="function"||!/^https?:/.test(location.protocol))return;
+  try{const q=qrcode(0,"M");q.addData(location.origin+location.pathname+"?v=HACK26");q.make();
+    el.innerHTML=`<button class="qrbtn" data-act="poster" aria-label="Show the venue poster full screen">${q.createSvgTag({cellSize:4,margin:2})}</button><span><b>Venue poster.</b> Scan to check in and open the board. Tap the code to show it full screen.</span>`;
+    if(big)big.innerHTML=q.createSvgTag({cellSize:8,margin:2})}catch(e){}})();

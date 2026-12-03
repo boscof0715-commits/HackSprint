@@ -135,6 +135,14 @@ img.av{object-fit:cover;display:block}
 .req small{display:block;color:var(--muted);font-size:12px}
 .shot{width:100%;max-height:300px;object-fit:cover;border-radius:14px;border:1px solid var(--line)}
 .shot.empty{height:150px;display:grid;place-items:center;color:var(--muted);background:var(--raised)}
+.qrbtn{border:0;padding:0;background:none;border-radius:10px;flex:none;line-height:0}
+.qr b{color:var(--ink)}
+.poster{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:24px;text-align:center;cursor:pointer}
+.poster[hidden]{display:none}
+.poster h2{font-size:clamp(28px,5vw,54px);letter-spacing:-.02em}
+.poster svg{width:min(56vh,80vw);height:min(56vh,80vw);background:#fff;border-radius:18px}
+.poster p{font-size:clamp(16px,2.2vw,24px);max-width:30ch;margin:0}
+.poster span{color:var(--muted);font-size:13px}
 .fare{display:grid;gap:10px}
 .fare .shot{max-height:340px;object-fit:contain;background:#000}
 p.rule{color:var(--muted);font-size:13.5px}
@@ -160,15 +168,21 @@ nav{grid-template-columns:none!important;grid-auto-flow:column;grid-auto-columns
     <p>Sameway is a live departure board for one event. See who is leaving, when and from which door, then join with one tap and travel as a group.</p>
     <ol>
       <li><div><b>Browse privately</b><span>The board shows times, meeting points and headcounts. Never names.</span></div></li>
-      <li><div><b>Join with your attendee pass</b><span>Each pass is tied to a named ticket. To join a group you add a photo taken inside the venue, and the group leader accepts or declines.</span></div></li>
+      <li><div><b>Check in by scanning at the venue</b><span>Scan the QR code inside the venue to check in. To join a group you add a photo taken there, and the group leader accepts or declines.</span></div></li>
       <li><div><b>Leave together, check in at home</b><span>Station groups, walking groups and shared rides. The trip stays open until you mark yourself home.</span></div></li>
     </ol>
     <div class="qr" id="qr"></div>
-    <p class="note">Live prototype for HackSprint, Move track. Everyone on this link shares one board, and every person on it is real. Demo ticket code: HACK26.</p>
+    <p class="note">Live prototype for HackSprint, Move track. Everyone on this link shares one board, and every person on it is real.</p>
   </aside>
   <main class="phone" id="app"></main>
   <input type="file" id="photoIn" accept="image/*" capture="user" hidden>
   <input type="file" id="shotIn" accept="image/*" hidden>
+  <div class="poster" id="poster" data-act="poster" hidden>
+    <h2>Getting home from HackSprint?</h2>
+    <div id="posterqr"></div>
+    <p>Scan with your phone camera to check in and find a group going your way.</p>
+    <span>Sameway. Tap anywhere to close.</span>
+  </div>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script src="app.js"></script>
