@@ -1,7 +1,7 @@
 // sameway Verify: the hub (three checks drawn as a line of stops) and the ID / face / ticket flows.
 // The checks are SIMULATED in this build. Captures stay in memory (object URLs) and are never uploaded.
 // The server only receives: verify {kind:"id",name,gender}, verify {kind:"face"}, verify {kind:"ticket",ticketType}, unverify.
-import { S, VIEWS, SHEETS, ACT, AFTER, ERR, GENDERS, api, icon, esc, isVerified, verifiedCount, resumePending, render } from "./core.js";
+import { S, VIEWS, SHEETS, ACT, AFTER, ERR, GENDERS, api, icon, esc, isVerified, verifiedCount, resumePending, render, shrink } from "./core.js";
 
 const DOCS = [["passport", "Passport"], ["licence", "UK driving licence"], ["idcard", "BRP / national ID card"]];
 const TICKETS = [
@@ -79,14 +79,16 @@ const failCopy = (r) => (r && r.err === "net" ? ERR.net : (r && ERR[r.err]) || "
 // ---------- server submits ----------
 async function submitTicket() {
   const V = v(); V.retry = "ticket";
-  const r = await api("verify", { kind: "ticket", ticketType: V.ticketType });
+  const r = await api("verify", { kind: "ticket", ticketType: V.ticketType, shot: V.ticketShot || "" });
+  V.ticketShot = "";
   if (!V.step) return;
   if (r && r.ok) { go("done"); return; }
   go("retry", { errs: { form: failCopy(r) } });
 }
 async function submitFace() {
   const V = v(); V.retry = "face";
-  const r = await api("verify", { kind: "face" });
+  const r = await api("verify", { kind: "face", photo: V.selfie || "" });
+  V.selfie = "";
   if (!V.step) return;
   if (r && r.ok) { go("done"); return; }
   go("retry", { errs: { form: failCopy(r), needid: r && r.err === "needid" } });
@@ -223,7 +225,7 @@ function faceFlow() {
   ${locked ? `<div class="note warn">${icon("lock")}<span>${ERR.needid} The face check compares against your ID.</span></div>` : errNote(V.errs.form)}
   <ul class="v-tips"><li>Look straight at the camera.</li><li>Then turn your head slowly left, then right.</li><li>Stand in good light, with your face uncovered.</li></ul>
   <div class="v-actions">${locked ? `<button type="button" class="btn" data-act="v-start" data-v="id">Verify ID first</button>` : `<button type="button" class="btn" data-act="v-face-start">${icon("camera")}<span>Start face check</span></button>`}</div>
-  <p class="small mute">The video is not recorded or sent anywhere. It is only shown on this screen.</p>`;
+  <p class="small mute">The video is not recorded. One still frame is kept so a group leader can see who is asking to join, and your group can find you.</p>`;
 }
 
 // ---------- flow 3: ticket ----------
@@ -293,7 +295,7 @@ VIEWS.verify = () => {
   return `<div class="v-page${open ? " v-opening" : ""}">
     <header class="page-head v-head"><div><h1 class="h1">Verify three ways</h1><p>Everyone you travel with has done the same three checks. Nobody can join a group until all three pass.</p></div></header>
     <div class="v-wrap">
-      <section class="v-line" aria-label="Your checks">${stopsHTML()}<p class="small mute v-simline">This build simulates the checks. Nothing you capture leaves your device.</p></section>
+      <section class="v-line" aria-label="Your checks">${stopsHTML()}<p class="small mute v-simline">This build simulates the checks. Your face photo and ticket image are shown only to a group leader you ask to join.</p></section>
       <section class="v-side">${open ? flow : `${profileHTML()}${privacyHTML()}`}</section>
     </div></div>`;
 };
@@ -341,7 +343,11 @@ Object.assign(ACT, {
   "v-use": () => {
     const V = v();
     if (V.step === "id") runChecking(["Reading document", "Checking security features", "Confirming it's in date"], 1800, () => { revokePhoto(); go("confirm"); render(); });
-    else runChecking(["Reading ticket", "Checking it's valid for travel"], 1800, () => { revokePhoto(); submitTicket(); });
+    else {
+      // Keep a small copy of the ticket image: a group leader sees it when this person asks to join.
+      shrink(V.photo, 900, 0.7).then((d) => { V.ticketShot = d; }, () => {});
+      runChecking(["Reading ticket", "Checking it's valid for travel"], 1800, () => { revokePhoto(); submitTicket(); });
+    }
   },
   "v-id-confirm": async () => {
     const V = v(); if (V.busy) return;
@@ -419,7 +425,12 @@ function beginFaceRun() {
     const ring = document.getElementById("v-ring"); if (ring) ring.style.strokeDashoffset = String(100 * (1 - t));
     const txt = PROMPTS.filter((p) => t >= p[0]).pop()[1];
     if (txt !== shown) { const el = document.getElementById("v-prompt"); if (el) { el.textContent = txt; shown = txt; } }
-    if (t >= 1) { faceRun = false; stopCam(); runChecking(["Comparing with your ID"], 1300, submitFace); return; }
+    if (t >= 1) {
+      // Keep one frame of the face check: a group leader sees it when this person asks to join.
+      const vid = document.getElementById("v-video"); V.selfie = "";
+      if (vid && vid.videoWidth) { try { const w = 360, hh = Math.round(w * vid.videoHeight / vid.videoWidth), c = document.createElement("canvas"); c.width = w; c.height = hh; const g = c.getContext("2d"); g.translate(w, 0); g.scale(-1, 1); g.drawImage(vid, 0, 0, w, hh); V.selfie = c.toDataURL("image/jpeg", 0.72); } catch {} }
+      faceRun = false; stopCam(); runChecking(["Comparing with your ID"], 1300, submitFace); return;
+    }
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);

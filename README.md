@@ -37,6 +37,20 @@ Product rules enforced by the server (`api/state.js`):
 - Leave, block and report never notify anyone. Cabs cap at 4 seats.
 - Sample departures (marked **Sample** in the UI) keep the board populated. Late-night samples roll forward relative to now; commute samples recur at fixed weekday London times.
 
+## Private groups, approvals and shared cabs
+
+Added on top of the redesign (server rules in `api/state.js`, screens in `js/board.js` and `js/trip.js`, styles in `css/extra.css`):
+
+- **The board starts empty.** Every group is made by a real person. Set `SAMPLE_GROUPS=1` to pre-fill sample departures.
+- **Every group is private and has a leader** (whoever started it). Joining is a request: the leader sees the person's first name, the still frame from their face check and their ticket image, then accepts or declines. A decline is told only to that person.
+- **Images are restricted server-side.** A face photo is served only to the leader being asked and to members of the same group. A ticket image is served only to the leader being asked.
+- **Never two strangers alone.** A group sets off with three or more people, or as a pair only when both agree. Members share a group code to check at the meeting point.
+- **Shared cabs.** The leader enters the quoted price and uploads a screenshot of it. Riders authorise up to half the fare when they ask to join, are charged an equal share at set-off, and the leader is paid back. This is a simulated ledger: no bank, card or ride API is connected and no money moves.
+- **After a trip** each person is asked "Would you travel with them again?". Answers are private.
+- **Organiser view:** Safety, "Organiser sign-in", key `RESET-SAMEWAY` (the `RESET_KEY` env var). Shows groups, check-ins, reports and private feedback, and can remove a person or clear the board.
+
+Extra ops: `request` (alias `join`), `cancel`, `decide`, `ackdecline`, `pairok`, `feedback`, `getphoto`, `getticket`, `getshot`, `admin`, `revoke`.
+
 ## Code map
 
 No build step: static HTML, vanilla ES modules, one serverless function.

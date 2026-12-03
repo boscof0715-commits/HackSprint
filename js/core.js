@@ -82,7 +82,7 @@ export const S = {
   sel: null,            // selected departure id (detail pane / sheet)
   sheet: null,          // open sheet id
   pending: null,        // action to resume after verification, e.g. {join: id} or {create: true}
-  me: { name: "", gender: "", verified: { id: false, face: false, ticket: false }, ticketType: "" },
+  me: { name: "", gender: "", verified: { id: false, face: false, ticket: false }, ticketType: "", photoAt: 0, pendingId: null, declined: "" },
   contact: local.contact || "",
   deps: [], loaded: false, live: false, failed: false,
   toast: "",
@@ -90,11 +90,22 @@ export const S = {
 };
 
 // ---------- server ----------
-let seq = 0, applied = 0, polling = false;
+let seq = 0, applied = 0, polling = false, declAck = false;
 function apply(v, n) {
   if (!v || !v.deps || n < applied) return;
   applied = n; OFF = v.now - Date.now();
+  const had = S.me.pendingId, wasMine = S.deps.some((d) => d.mine);
   S.deps = v.deps; S.me = { ...S.me, ...v.me, verified: { ...v.me.verified } };
+  // A request to join is decided by the group leader: tell the person quietly either way.
+  if (had && !S.me.pendingId && !v.me.declined && !wasMine) {
+    const inNow = S.deps.some((d) => d.mine);
+    if (inNow) S.tab = "trip";
+    setTimeout(() => toast(inNow ? "You're in. The group leader accepted you." : "That group is no longer available."), 0);
+  }
+  if (v.me.declined && !declAck) {
+    declAck = true; const t = v.me.declined;
+    setTimeout(() => { toast(`${t}: the leader didn't accept your request. Nobody else was told.`); api("ackdecline").then(() => { declAck = false; }); }, 0);
+  }
   S.loaded = true; S.live = true; S.failed = false;
 }
 export const ERR = {
@@ -108,7 +119,38 @@ export const ERR = {
   needid: "Verify your ID before the face check.",
   bad: "Something in that form is missing.",
   net: "Can't reach sameway. Check your connection.",
+  declined: "This group's leader didn't accept your request earlier.",
+  notleader: "Only the group leader can do that.",
+  few: "Groups set off with three or more people, or as a pair when both agree.",
+  fare: "Enter the quoted price in pounds, for example 28.50.",
+  shot: "Add a screenshot of the quoted price first.",
+  auth: "Authorise your share of the fare to ask to join this cab.",
+  revoked: "Your verification was removed by sameway. Contact support.",
 };
+
+// Images (face photos, tickets, fare screenshots) are fetched one at a time, only when the server allows it.
+const pics = {};
+/** pic("getphoto", memberKey, version) -> data URL or "" while loading / not allowed. */
+export function pic(op, key, ver = 1) {
+  if (!key || !ver) return "";
+  const id = `${op}:${key}:${ver}`;
+  if (pics[id] === undefined) {
+    pics[id] = "";
+    api(op, op === "getshot" ? { id: key } : { k: key }).then((v) => { if (v && typeof v.img === "string" && v.img.startsWith("data:image/jpeg;base64,")) { pics[id] = v.img; render(); } });
+  }
+  return pics[id];
+}
+export const gbp = (n) => "£" + Number(n).toFixed(2);
+/** Resize an image (File, blob: or data: URL) to a small JPEG data URL. */
+export async function shrink(src, max = 360, q = 0.72) {
+  const url = typeof src === "string" ? src : URL.createObjectURL(src);
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement("canvas");
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", q);
+  } finally { if (typeof src !== "string") URL.revokeObjectURL(url); }
+}
 /** POST an op. Resolves to the server reply ({ok, err, ...view}) or {ok:false, err:"net"}. Re-renders. */
 export async function api(op, data = {}) {
   const n = ++seq;
@@ -183,7 +225,7 @@ export const logoMark = () => `<svg class="mark" viewBox="0 0 32 32" aria-hidden
 
 function barHTML() {
   const seg = (k, l, ic) => `<button type="button" class="seg-btn" data-act="track" data-v="${k}" aria-pressed="${S.track === k}">${icon(ic)}<span>${l}</span></button>`;
-  const tabs = TABS.map(([k, l]) => `<button type="button" class="toptab" data-act="tab" data-v="${k}" aria-current="${S.tab === k ? "page" : "false"}">${l}${k === "trip" && mine() ? '<span class="pip" aria-label="active trip"></span>' : ""}${k === "verify" && !isVerified() ? `<span class="count">${verifiedCount()}/3</span>` : ""}</button>`).join("");
+  const tabs = TABS.map(([k, l]) => `<button type="button" class="toptab" data-act="tab" data-v="${k}" aria-current="${S.tab === k ? "page" : "false"}">${l}${k === "trip" && (mine() || S.me.pendingId) ? '<span class="pip" aria-label="active trip"></span>' : ""}${k === "verify" && !isVerified() ? `<span class="count">${verifiedCount()}/3</span>` : ""}</button>`).join("");
   return `<div class="bar-in">
     <a class="logo" href="#" data-act="tab" data-v="board" aria-label="sameway, departures">${logoMark()}<span>sameway</span></a>
     <div class="toptabs" role="navigation" aria-label="Sections">${tabs}</div>
@@ -193,7 +235,7 @@ function barHTML() {
 }
 
 function tabsHTML() {
-  return TABS.map(([k, l, ic]) => `<button type="button" class="tab" data-act="tab" data-v="${k}" aria-current="${S.tab === k ? "page" : "false"}">${icon(ic)}<span>${l}</span>${k === "trip" && mine() ? '<span class="pip" aria-hidden="true"></span>' : ""}${k === "verify" && !isVerified() ? `<span class="badge">${verifiedCount()}/3</span>` : ""}</button>`).join("");
+  return TABS.map(([k, l, ic]) => `<button type="button" class="tab" data-act="tab" data-v="${k}" aria-current="${S.tab === k ? "page" : "false"}">${icon(ic)}<span>${l}</span>${k === "trip" && (mine() || S.me.pendingId) ? '<span class="pip" aria-hidden="true"></span>' : ""}${k === "verify" && !isVerified() ? `<span class="badge">${verifiedCount()}/3</span>` : ""}</button>`).join("");
 }
 
 function layerHTML() {

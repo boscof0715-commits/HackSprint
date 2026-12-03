@@ -1,0 +1,26 @@
+/* sameway extras: leader approvals, group code, fare screenshots, feedback and the organiser view. */
+.x-code { border: 1.5px dashed var(--rule); border-radius: var(--r-lg); padding: 12px 14px; display: grid; gap: 2px; text-align: center; }
+.x-code span { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--mute); }
+.x-code b { font-size: 26px; font-weight: 800; letter-spacing: -.01em; }
+.x-code small { color: var(--mute); font-size: 12.5px; }
+.x-reqs { gap: 0; }
+.x-req { display: grid; grid-template-columns: 84px 1fr; gap: 12px; align-items: start; padding: 12px 0; border-top: 1.5px solid var(--line); }
+.x-reqs .h3 + .x-req { border-top: 0; }
+.x-req-main { display: grid; gap: 8px; min-width: 0; }
+.x-face { width: 84px; height: 84px; border-radius: var(--r); object-fit: cover; background: var(--raise); display: grid; place-items: center; color: var(--faint); }
+.x-face.none .ic { width: 34px; height: 34px; }
+.x-mini { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; flex: none; }
+.x-shot { width: 100%; max-height: 320px; object-fit: contain; background: var(--raise); border: 1.5px solid var(--line); border-radius: var(--r); display: block; }
+.x-fare { display: grid; gap: 10px; }
+.x-up { position: relative; cursor: pointer; }
+.x-file { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
+.x-yn { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1.5px solid var(--line); }
+.x-yn > span { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.x-tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+@media (min-width: 720px) { .x-tiles { grid-template-columns: repeat(4, 1fr); } }
+.x-tile { border: 1.5px solid var(--line); border-radius: var(--r-lg); padding: 12px 14px; display: grid; gap: 2px; }
+.x-tile b { font-size: 30px; }
+.x-tile span { font-size: 12.5px; color: var(--mute); font-weight: 600; }
+.x-list { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14px; }
+.x-trip { display: grid; gap: 6px; padding: 10px 0; border-top: 1.5px solid var(--line); }
+.btn[disabled] { opacity: .5; cursor: not-allowed; }

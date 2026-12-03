@@ -2,7 +2,7 @@
 import {
   S, VIEWS, SHEETS, ACT, RESUME, MIN, MODES, TRACK_MODES, ERR,
   esc, hhmm, until, mins, now, title, stroke, icon, plural, fareEach, api, toast, render,
-  isVerified, verifiedCount, requireVerified, mine, D, isWide, poll,
+  isVerified, verifiedCount, requireVerified, mine, D, isWide, poll, pic, gbp, shrink,
 } from "./core.js";
 
 const B = (S.ui.board = { draft: null, busy: "", opened: false });
@@ -119,6 +119,8 @@ function rowHTML(d) {
   const sel = S.sel === d.id, c = stroke(d);
   const tags = [
     d.mine ? `<span class="tag ok">${icon("check")}You're in</span>` : "",
+    d.requested ? `<span class="tag warn">${icon("clock")}Request pending</span>` : "",
+    d.need && !d.mine ? `<span class="tag mute">Needs ${d.need} more</span>` : "",
     d.wnb ? `<span class="tag wnb">Women &amp; non-binary only</span>` : "",
     d.stepfree ? `<span class="tag sf">${icon("stepfree")}Step-free</span>` : "",
     d.recurring ? `<span class="tag mute">${esc(d.recurring)}</span>` : "",
@@ -142,11 +144,18 @@ function detailHTML(d, inSheet) {
     <li><b>Meet at ${esc(d.meet || d.from)}</b><span>Group leaves at ${hhmm(d.at)}</span></li>
     ${meetHasFrom ? "" : `<li><b>${esc(d.from)}</b><span>${esc(MODES[d.mode].label)}${d.line ? " · " + esc(d.line) : ""}</span></li>`}
     <li><b>${esc(d.to)}</b><span>Arrive together, then check in home</span></li></ol>`;
+  // Shared cab: the leader's screenshot of the quoted price, and what each rider pays.
+  const cabFare = d.mode === "cab" && d.fare;
+  const shot = cabFare ? pic("getshot", d.id, isVerified() && d.hasShot ? 1 : 0) : "";
+  const fareBlock = !cabFare ? "" : `<div class="x-fare">${shot ? `<img class="x-shot" src="${esc(shot)}" alt="The leader's screenshot of the quoted cab price">` : `<p class="note">${icon("lock")}<span>${isVerified() ? "Loading the leader's price screenshot." : "Verify to see the leader's screenshot of the quoted price."}</span></p>`}
+    <dl class="kv"><dt>Quoted price</dt><dd>${gbp(d.fare)}, from the leader's screenshot</dd><dt>Your share</dt><dd>${gbp(d.fare / Math.max(2, d.joined + (d.mine ? 0 : 1)))} each with ${Math.max(2, d.joined + (d.mine ? 0 : 1))} riders</dd></dl></div>`;
   let cta;
   if (d.mine) cta = `<button type="button" class="btn block" data-act="tab" data-v="trip">Open my trip</button>`;
+  else if (d.requested) cta = `<button type="button" class="btn block" disabled>${icon("clock")}Request sent, waiting for the leader</button><button type="button" class="btn quiet block" data-act="board-cancel">Cancel my request</button>`;
   else if (full) cta = `<button type="button" class="btn block" disabled>Group is full</button>`;
   else if (!isVerified()) cta = `<button type="button" class="btn block" data-act="board-join" data-id="${esc(d.id)}">${icon("shield")}Verify to join</button><p class="b-hint">${verifiedCount()} of 3 checks done</p>`;
-  else cta = `<button type="button" class="btn block${B.busy === d.id ? " busy" : ""}" data-act="board-join" data-id="${esc(d.id)}">Join this group</button>${cur ? `<p class="b-hint">You'll leave your current group quietly.</p>` : ""}`;
+  else cta = `<button type="button" class="btn block${B.busy === d.id ? " busy" : ""}" data-act="board-join" data-id="${esc(d.id)}">${cabFare ? `Authorise up to ${gbp(d.maxShare)} and ask to join` : "Ask to join"}</button>
+    ${cabFare ? `<p class="b-hint">You're charged your exact share when the cab sets off, and nothing if you're declined or leave first. Simulated payment: no money moves.</p>` : ""}${cur ? `<p class="b-hint">If the leader accepts, you'll leave your current group quietly.</p>` : ""}`;
   return `<div class="b-detail" style="--c:${c}">
     <div class="b-dhead"><h2 class="h2"${inSheet ? ' id="sheet-title"' : ""}>${esc(title(d))}</h2>${d.sample ? `<span class="b-sample">Sample</span>` : ""}</div>
     <div class="b-dwhen"><span class="b-bigtime time">${hhmm(d.at)}</span><span class="b-until">${until(d.at)}</span></div>
@@ -162,7 +171,9 @@ function detailHTML(d, inSheet) {
       ${d.recurring ? `<dt>Repeats</dt><dd>${esc(d.recurring)}</dd>` : ""}
     </dl>
     ${stops}
-    <p class="note">${icon("eyeoff")}<span>Names stay hidden until you join. Everyone in this group has passed ID, face and ticket checks.</span></p>
+    ${fareBlock}
+    <p class="note">${icon("eyeoff")}<span>This is a private group. The leader sees your first name, your face-check photo and your ticket, then accepts or declines. Everyone inside has passed ID, face and ticket checks.</span></p>
+    ${d.need && !d.mine ? `<p class="note">${icon("people")}<span>Groups set off once three people are in, or as a pair only when both agree.</span></p>` : ""}
     ${d.flagged ? `<p class="note bad">${icon("block")}<span>Someone you blocked is in this group. Only you can see this.</span></p>` : ""}
     ${d.wnb && S.me.gender === "" ? `<p class="note warn">${icon("alert")}<span>Women &amp; non-binary only. You confirm your gender during verification; it is never shown to the group.</span></p>` : ""}
     <div class="b-cta">${cta}</div>
@@ -217,7 +228,8 @@ VIEWS.board = () => {
 SHEETS["board-detail"] = () => { const d = S.sel && D(S.sel); return d ? detailHTML(d, true) : ""; };
 
 // ---------- create sheet ----------
-const blankDraft = () => ({ track: S.track, mode: TRACK_MODES[S.track][0], line: "", from: "", to: "", inMin: "15", recurring: false, meet: "", info: "", stepfree: false, wnb: false, tried: false, err: "" });
+const blankDraft = () => ({ track: S.track, mode: TRACK_MODES[S.track][0], line: "", from: "", to: "", inMin: "15", recurring: false, meet: "", info: "", stepfree: false, wnb: false, tried: false, err: "", fare: "", shot: "" });
+const fareNum = (x) => parseFloat(String(x.fare).replace(/[£,\s]/g, ""));
 const LINE_PH = { nightbus: "e.g. N29", bus: "e.g. 73", nighttube: "e.g. Northern line northbound", tube: "e.g. Victoria line southbound", rail: "e.g. Overground" };
 
 SHEETS["board-create"] = () => {
@@ -230,7 +242,7 @@ SHEETS["board-create"] = () => {
   const modes = TRACK_MODES[x.track].map((k) => `<button type="button" class="chip" data-act="board-d-mode" data-v="${k}" aria-pressed="${x.mode === k}"><span class="b-dash" style="background:var(${MODES[k].css})"></span>${MODES[k].label}</button>`).join("");
   const opts = [10, 15, 20, 30, 45, 60, 90].map((m) => `<option value="${m}"${String(x.inMin) === String(m) ? " selected" : ""}>${m} min</option>`).join("");
   return `<h2 id="sheet-title">Start a group</h2>
-    <p class="mute small">Put a departure on the board. Verified people going your way can join it.</p>
+    <p class="mute small">Put a departure on the board. You lead the group: verified people going your way ask to join, and you accept or decline each one.</p>
     <form class="b-form" onsubmit="return false" novalidate>
       <div class="field"><span id="b-l-track">Track</span><div class="seg" role="group" aria-labelledby="b-l-track" style="align-self:start">${seg}</div></div>
       <div class="field"><span id="b-l-mode">How you're going</span><div class="b-chips wrap" role="group" aria-labelledby="b-l-mode">${modes}</div></div>
@@ -239,6 +251,10 @@ SHEETS["board-create"] = () => {
         <div class="field"><label for="b-f-from">From</label><input class="input" id="b-f-from" data-model="ui.board.draft.from" data-rerender value="${esc(x.from)}" placeholder="e.g. Old Street" maxlength="60" autocomplete="off" aria-invalid="${bad("from")}" ${bad("from") ? 'aria-describedby="b-e-from"' : ""}>${bad("from") ? `<small class="b-err" id="b-e-from">Add where you're starting.</small>` : ""}</div>
         <div class="field"><label for="b-f-to">To</label><input class="input" id="b-f-to" data-model="ui.board.draft.to" data-rerender value="${esc(x.to)}" placeholder="e.g. Walthamstow Central" maxlength="60" autocomplete="off" aria-invalid="${bad("to")}" ${bad("to") ? 'aria-describedby="b-e-to"' : ""}>${bad("to") ? `<small class="b-err" id="b-e-to">Add where you're going.</small>` : ""}</div>
       </div>
+      ${x.mode === "cab" ? `<div class="field"><label for="b-f-fare">Quoted price for the whole cab, in pounds</label><input class="input" id="b-f-fare" inputmode="decimal" data-model="ui.board.draft.fare" data-rerender value="${esc(x.fare)}" placeholder="e.g. 28.50" autocomplete="off" aria-invalid="${x.tried && !(fareNum(x) >= 3)}">
+        <small>You book and pay the cab in your own app. Riders see your screenshot, and their shares are paid back to you at set-off.</small></div>
+        ${x.shot ? `<img class="x-shot" src="${esc(x.shot)}" alt="Your screenshot of the quoted price">` : ""}
+        <label class="btn line block x-up">${icon("upload")}<span>${x.shot ? "Change screenshot" : "Add screenshot of the quoted price"}</span><input class="x-file" type="file" accept="image/*" data-change="board-shot"></label>` : ""}
       <div class="field"><label for="b-f-in">Leaving in</label><select class="input" id="b-f-in" data-model="ui.board.draft.inMin">${opts}</select></div>
       ${x.track === "commute" ? `<label class="check"><input type="checkbox" data-model="ui.board.draft.recurring"${x.recurring ? " checked" : ""}><span>Repeat on weekdays<small>Regular companions for the same trip every weekday.</small></span></label>` : ""}
       <div class="field"><label for="b-f-meet">Meeting point</label><input class="input" id="b-f-meet" data-model="ui.board.draft.meet" value="${esc(x.meet)}" placeholder="e.g. Old Street, exit 2" maxlength="80" autocomplete="off"></div>
@@ -256,12 +272,13 @@ function openCreate() {
 }
 
 // ---------- actions ----------
+// Joining is a request: the group leader accepts or declines it.
 async function doJoin(id) {
-  const d = D(id); const at = d ? hhmm(d.at) : "";
+  const d = D(id);
   B.busy = id; render();
-  const r = await api("join", { id });
+  const r = await api("request", { id, auth: !!(d && d.mode === "cab" && d.fare) });
   B.busy = "";
-  if (r.ok) { S.sel = null; S.sheet = null; B.opened = false; S.tab = "trip"; toast(`You're in. The group leaves at ${at}.`); }
+  if (r.ok) { S.sel = null; S.sheet = null; B.opened = false; S.tab = "trip"; toast("Request sent. The group leader decides who joins."); }
   else toast(ERR[r.err] || ERR.bad);
 }
 
@@ -278,6 +295,11 @@ Object.assign(ACT, {
     else { S.sel = id; B.opened = true; S.sheet = "board-detail"; }
   },
   "board-retry": () => poll(),
+  "board-cancel": async () => { S.me.pendingId = null; const r = await api("cancel"); if (r.ok) toast("Request cancelled."); },
+  "board-shot": async (el) => {
+    const f = el.files && el.files[0]; el.value = ""; if (!f || !B.draft) return;
+    try { B.draft.shot = await shrink(f, 900, 0.7); } catch { toast("That image didn't work. Try another screenshot."); }
+  },
   "board-join": (e) => {
     const id = e.dataset.id;
     if (!requireVerified({ join: id })) return;
@@ -289,6 +311,8 @@ Object.assign(ACT, {
   "board-create-submit": async () => {
     const x = B.draft; x.tried = true; x.err = "";
     if (!x.from.trim() || !x.to.trim()) return;
+    if (x.mode === "cab" && !(fareNum(x) >= 3 && fareNum(x) <= 500)) { x.err = ERR.fare; return; }
+    if (x.mode === "cab" && !x.shot) { x.err = ERR.shot; return; }
     const canWnb = S.me.gender === "w" || S.me.gender === "nb";
     const inMin = +x.inMin || 15, noLine = x.mode === "walk" || x.mode === "cab";
     B.busy = "create"; render();
@@ -296,9 +320,10 @@ Object.assign(ACT, {
       track: x.track, mode: x.mode, line: noLine ? "" : x.line.trim(), from: x.from.trim(), to: x.to.trim(), inMin,
       meet: x.meet.trim(), info: x.info.trim(), stepfree: !!x.stepfree, wnb: !!(x.wnb && canWnb),
       recurring: x.track === "commute" && x.recurring ? "Weekdays" : "",
+      fare: x.mode === "cab" ? fareNum(x) : 0, shot: x.mode === "cab" ? x.shot : "",
     });
     B.busy = "";
-    if (r.ok) { S.sheet = null; B.draft = null; S.sel = null; S.tab = "trip"; toast(`Your group is on the board. It leaves at ${hhmm(now() + inMin * MIN)}.`); }
+    if (r.ok) { S.sheet = null; B.draft = null; S.sel = null; S.tab = "trip"; toast(`Your group is on the board. You're the leader. It leaves at ${hhmm(now() + inMin * MIN)}.`); }
     else { x.err = ERR[r.err] || ERR.bad; toast(x.err); }
   },
 });
