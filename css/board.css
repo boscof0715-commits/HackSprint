@@ -8,10 +8,10 @@
 .b-filters { display: grid; gap: 8px; margin-bottom: 4px; }
 .b-frow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .b-flabel { font-size: 12.5px; font-weight: 700; color: var(--mute); white-space: nowrap; }
-.b-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 calc(var(--gut) * -1); padding: 2px var(--gut); flex: 1 1 100%; }
+.b-chips { display: flex; gap: 6px; flex-wrap: wrap; flex: 1 1 100%; }
 .b-chips::-webkit-scrollbar, .b-scroll::-webkit-scrollbar { display: none; }
 .b-chips.wrap { flex-wrap: wrap; overflow: visible; margin: 0; padding: 0; }
-.b-scroll { display: flex; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 calc(var(--gut) * -1); padding: 2px var(--gut); }
+.b-scroll { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .b-scroll .chip, .b-chips .chip { flex: none; }
 .b-sep { flex: none; width: 1.5px; height: 22px; background: var(--line); margin: 0 4px; }
 .b-dash { width: 12px; height: 4px; border-radius: 2px; flex: none; }
@@ -45,9 +45,9 @@
 .b-br.sel .b-bl { stroke-width: 6.5; }
 .b-strip.has-sel .b-br:not(.sel) { opacity: .25; }
 .b-strip text { font-family: var(--font); fill: var(--ink); }
-.b-dst, .b-ofrom { font-size: 11.5px; font-weight: 750; }
-.b-meta { font-size: 10.5px; font-weight: 600; fill: var(--mute) !important; }
-.b-tick { font-size: 10px; font-weight: 600; fill: var(--faint) !important; }
+.b-dst, .b-ofrom { font-size: 13.5px; font-weight: 750; }
+.b-meta { font-size: 12px; font-weight: 600; fill: var(--mute) !important; }
+.b-tick { font-size: 11.5px; font-weight: 600; fill: var(--faint) !important; }
 .b-cap { font-size: 12.5px; color: var(--mute); padding: 6px 0 8px; }
 
 /* ---------- list ---------- */
@@ -114,3 +114,10 @@
 @media (prefers-reduced-motion: reduce) {
   .b-bl, .b-br { transition: none; }
 }
+
+.b-dhead { display: flex; align-items: flex-start; gap: 10px; }
+.b-dhead .h2 { flex: 1; }
+.b-dhead .b-sample { margin-top: 4px; }
+.kv .b-dmode { display: flex; align-items: center; gap: 6px; padding-right: 0; font-size: inherit; color: var(--c, var(--ink)); }
+.kv .b-dmode span { color: var(--ink); }
+@media (max-width: 959px) { .b-scroll .b-sep { display: none; } .b-scroll .b-flabel { flex-basis: 100%; } }

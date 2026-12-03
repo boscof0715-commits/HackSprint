@@ -35,14 +35,13 @@ function filtersHTML() {
   const within = WITHIN.map((m) => `<button type="button" class="chip" data-act="board-within" data-v="${m}" aria-pressed="${f.within === m}">${m} min</button>`).join("");
   return `<section class="b-filters" aria-label="Filters">
     <div class="b-frow"><span class="b-flabel" id="b-fl-g">Travelling with</span>
-      <div class="b-chips" role="group" aria-labelledby="b-fl-g">${gender}</div>
+      <div class="b-chips" role="group" aria-labelledby="b-fl-g">${gender}<button type="button" class="chip" data-act="board-wnb" aria-pressed="${f.wnbOnly}">Women &amp; non-binary groups</button></div>
       ${n ? `<button type="button" class="linkbtn b-clear" data-act="board-clear">Clear ${n === 1 ? "filter" : `${n} filters`}</button>` : ""}
     </div>
     <div class="b-scroll" role="group" aria-label="Mode, time and access">
       ${modes}<span class="b-sep" aria-hidden="true"></span>
       <span class="b-flabel" id="b-fl-w">Leaving within</span>${within}<span class="b-sep" aria-hidden="true"></span>
       <button type="button" class="chip" data-act="board-sf" aria-pressed="${f.stepfree}">${icon("stepfree")}Step-free</button>
-      <button type="button" class="chip" data-act="board-wnb" aria-pressed="${f.wnbOnly}">Women &amp; non-binary groups</button>
     </div>
   </section>`;
 }
@@ -63,7 +62,7 @@ function strip(list) {
   items.forEach((d, i) => (i % 2 ? down : up).push(d));          // time order, alternating sides
   const m = Math.max(up.length, down.length), laneMax = 22 + 27 * (m - 1);
   const half = Math.max(laneMax + 20, 62), H = half * 2 + 26, Ty = half;
-  const XT = W - (wide ? 200 : 108), x0 = 20;
+  const XT = W - (wide ? 210 : 136), x0 = 20;
   const dxMax = laneMax - 8 + 0, axEnd = XT - dxMax - 10, aw = axEnd - x0;
   // time axis: nice step so there are at most 5 intervals
   const need = Math.max(60, (Math.max(...items.map((d) => d.at)) - t0) / MIN);
@@ -74,7 +73,7 @@ function strip(list) {
   const X = (t) => Math.min(axEnd, Math.max(x0 + 20, x0 + ((t - t0) / MIN / span) * aw));
   const froms = {}; list.forEach((d) => (froms[d.from] = (froms[d.from] || 0) + 1));
   const origin = Object.keys(froms).sort((a, b) => froms[b] - froms[a])[0] || "Near you";
-  const maxCh = wide ? 30 : 15, ph = wide ? 24 : 12;
+  const maxCh = wide ? 26 : 19, ph = wide ? 24 : 12;
 
   let grid = "", notch = "";
   for (let k = 0; k <= n; k++) {
@@ -149,11 +148,11 @@ function detailHTML(d, inSheet) {
   else if (!isVerified()) cta = `<button type="button" class="btn block" data-act="board-join" data-id="${esc(d.id)}">${icon("shield")}Verify to join</button><p class="b-hint">${verifiedCount()} of 3 checks done</p>`;
   else cta = `<button type="button" class="btn block${B.busy === d.id ? " busy" : ""}" data-act="board-join" data-id="${esc(d.id)}">Join this group</button>${cur ? `<p class="b-hint">You'll leave your current group quietly.</p>` : ""}`;
   return `<div class="b-detail" style="--c:${c}">
-    <div class="b-dmode">${icon(MODES[d.mode].icon)}<span>${esc(MODES[d.mode].label)}${d.line ? " · " + esc(d.line) : ""}</span>${d.sample ? `<span class="b-sample">Sample</span>` : ""}</div>
-    <h2 class="h2"${inSheet ? ' id="sheet-title"' : ""}>${esc(title(d))}</h2>
+    <div class="b-dhead"><h2 class="h2"${inSheet ? ' id="sheet-title"' : ""}>${esc(title(d))}</h2>${d.sample ? `<span class="b-sample">Sample</span>` : ""}</div>
     <div class="b-dwhen"><span class="b-bigtime time">${hhmm(d.at)}</span><span class="b-until">${until(d.at)}</span></div>
     <div class="b-tags">${d.wnb ? `<span class="tag wnb">Women &amp; non-binary only</span>` : ""}${d.stepfree ? `<span class="tag sf">${icon("stepfree")}Step-free</span>` : ""}${d.recurring ? `<span class="tag mute">${esc(d.recurring)}</span>` : ""}</div>
     <dl class="kv">
+      <dt>Mode</dt><dd class="b-dmode">${icon(MODES[d.mode].icon)}<span>${esc(MODES[d.mode].label)}${d.line ? ", " + esc(d.line) : ""}</span></dd>
       <dt>Leaves</dt><dd>${hhmm(d.at)}, ${until(d.at)}</dd>
       <dt>Meet</dt><dd>${esc(d.meet || d.from)}</dd>
       <dt>From</dt><dd>${esc(d.from)}</dd>
@@ -165,7 +164,7 @@ function detailHTML(d, inSheet) {
     ${stops}
     <p class="note">${icon("eyeoff")}<span>Names stay hidden until you join. Everyone in this group has passed ID, face and ticket checks.</span></p>
     ${d.flagged ? `<p class="note bad">${icon("block")}<span>Someone you blocked is in this group. Only you can see this.</span></p>` : ""}
-    ${d.wnb && S.me.gender === "" ? `<p class="note warn">${icon("alert")}<span>Women &amp; non-binary only. Your verified ID decides who can join.</span></p>` : ""}
+    ${d.wnb && S.me.gender === "" ? `<p class="note warn">${icon("alert")}<span>Women &amp; non-binary only. You confirm your gender during verification; it is never shown to the group.</span></p>` : ""}
     <div class="b-cta">${cta}</div>
   </div>`;
 }
@@ -181,7 +180,6 @@ function paneHTML() {
       <li><b>Join a group</b><span>You see times, routes and headcounts. Names appear once you are in.</span></li>
       <li><b>Travel together, check in home</b><span>Meet at the stop, set off at the leave time, then tell the group you're home.</span></li>
     </ol>
-    <button type="button" class="btn line block" data-act="board-create-open">${icon("plus")}Start a group</button>
   </div>`;
 }
 
@@ -192,6 +190,7 @@ VIEWS.board = () => {
   if (S.sheet === "board-detail" && !(S.sel && D(S.sel))) S.sheet = null;
   const wide = isWide();
   const all = trackDeps(), list = all.filter(passes);
+  if (wide && !S.sel && list.length) S.sel = list[0].id;   // desktop: the pane always shows the next departure
   const people = list.reduce((a, d) => a + d.joined, 0);
   const sub = !S.loaded ? "Finding departures near you" : list.length ? `${plural(list.length, "group", "groups")} · ${plural(people, "person", "people")} travelling` : "Nothing leaving yet";
   const startBtn = `<button type="button" class="btn line b-start-top" data-act="board-create-open">${icon("plus")}Start a group</button>`;
