@@ -114,6 +114,12 @@ label.chk input{width:18px;height:18px;accent-color:var(--amber)}
 .toast{position:absolute;left:16px;right:16px;bottom:66px;background:var(--ink);color:#14162b;border-radius:12px;padding:11px 14px;font-weight:600;font-size:13.5px;z-index:9;box-shadow:0 10px 30px rgba(0,0,0,.4)}
 ul.plain{margin:0;padding-left:18px;color:var(--muted);font-size:13.5px;display:grid;gap:6px}
 ul.plain b{color:var(--ink)}
+.live{font:600 11px var(--body);letter-spacing:.02em;padding:2px 8px;border-radius:999px;background:var(--raised);color:var(--muted);margin-left:4px}
+.live.on{color:var(--safe)}
+.live.on::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--safe);margin-right:5px;vertical-align:middle}
+.qr{margin-top:22px;display:flex;align-items:center;gap:14px;color:var(--muted);font-size:13.5px;max-width:300px}
+.qr:empty{display:none}
+.qr svg{flex:none;width:116px;height:116px;border-radius:10px;background:#fff}
 @media (prefers-reduced-motion:no-preference){.sheet{animation:up .18s ease-out}@keyframes up{from{transform:translateY(24px)}to{transform:none}}}
 </style>
 </head>
@@ -127,235 +133,12 @@ ul.plain b{color:var(--ink)}
       <li><div><b>Join with your attendee pass</b><span>Organisers issue the pass at check-in, so every group is made of people from the event.</span></div></li>
       <li><div><b>Leave together, check in at home</b><span>Station groups, walking groups and shared rides. The trip stays open until you mark yourself home.</span></div></li>
     </ol>
-    <p class="note">Prototype for HackSprint, Move track. People, counts and times are simulated. Demo pass code: HACK26.</p>
+    <div class="qr" id="qr"></div>
+    <p class="note">Live prototype for HackSprint, Move track. Everyone on this link shares one board. Sample groups keep it populated, and anyone who joins is real. Demo pass code: HACK26.</p>
   </aside>
   <main class="phone" id="app"></main>
 </div>
-<script>
-const EVENT={name:"HackSprint",venue:"UCL, Gower Street",contact:"Sam, organiser desk",ends:"23:30"};
-const MEETS=["Main doors, by the registration desk","Side exit on Gordon Street","Pick-up bay outside the main doors"];
-const ONWARD=["I finish at the station","Northern line, northbound","Northern line, southbound","Victoria line, northbound","Victoria line, southbound","Piccadilly line","Overground or rail"];
-const NAMES=["Aisha","Tom","Mei","Priya","Jonas","Sofia","Kwame","Lena","Dan","Yuki","Zara","Omar","Ines","Ravi","Chloe","Ben"];
-const TYPE={station:{label:"Station group",verb:"Walk to the station together"},walk:{label:"Walking group",verb:"Walk the whole way together"},ride:{label:"Shared ride",verb:"Split one car"}};
-const IC={
-  station:'<rect x="6" y="3" width="12" height="14" rx="3"/><path d="M6 11h12M9 21l1.5-4M15 21l-1.5-4M9.5 14h.01M14.5 14h.01"/>',
-  walk:'<circle cx="13" cy="4.5" r="2"/><path d="M10 21l2-6-2.5-2.5L11 8l3.5 3 3 1M8 13l1.5-4.5M13.5 15.5L16 21"/>',
-  ride:'<path d="M4 16v-3l2-5h12l2 5v3M4 16h16M5 16v2M19 16v2M7.5 13h.01M16.5 13h.01"/>',
-  shield:'<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>'
-};
-const ic=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const now=()=>Date.now(), MIN=60000;
-const hhmm=t=>new Date(t).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
-const mins=t=>Math.max(0,Math.round((t-now())/MIN));
-const rnd=a=>a[Math.floor(Math.random()*a.length)];
-
-let uid=0;
-function dep(type,to,inMin,joined,here,o={}){
-  const names=[...NAMES].sort(()=>Math.random()-.5).slice(0,joined);
-  return {id:"d"+(++uid),type,to,at:now()+inMin*MIN,meet:o.meet??MEETS[0],cap:o.cap??null,stepfree:!!o.stepfree,info:o.info||"",fare:o.fare||0,
-    members:names.map((n,i)=>({n,here:i<here,onward:rnd(ONWARD)}))};
-}
-const S={
-  tab:"board",filter:"all",stepOnly:false,sheet:null,openId:null,pending:null,toast:"",
-  me:{name:"",contact:"",pass:false,onward:ONWARD[0]},
-  joined:null,atPoint:false,phase:"waiting",step:0,blocked:[],
-  draft:{type:"station",to:"",inMin:"15",meet:MEETS[0],stepfree:false},code:"",codeErr:"",
-  deps:[
-    dep("station","King's Cross St Pancras",6,7,4,{stepfree:true,info:"12 min walk, step-free route checked by organisers"}),
-    dep("station","Euston",9,5,1,{info:"7 min walk along Gower Street"}),
-    dep("walk","Camden Town",12,3,0,{meet:MEETS[1],info:"25 min, main roads only"}),
-    dep("ride","Stratford",15,2,0,{meet:MEETS[2],cap:4,fare:28,info:"One car, fare split evenly"}),
-    dep("station","Warren Street",18,4,0,{info:"6 min walk"}),
-    dep("station","King's Cross St Pancras",26,2,0,{stepfree:true,info:"12 min walk, step-free route checked by organisers"}),
-    dep("walk","Angel",30,1,0,{meet:MEETS[1],info:"30 min, main roads only"}),
-    dep("ride","Brixton",35,1,0,{meet:MEETS[2],cap:4,fare:24,info:"One car, fare split evenly"})
-  ]
-};
-try{const s=JSON.parse(localStorage.getItem("convoy-me")||"null");if(s)Object.assign(S.me,s)}catch(e){}
-const save=()=>{try{localStorage.setItem("convoy-me",JSON.stringify(S.me))}catch(e){}};
-const D=id=>S.deps.find(d=>d.id===id);
-const mine=()=>S.joined&&D(S.joined);
-const title=d=>d.type==="station"?d.to:d.type==="walk"?"Walk to "+d.to:"Shared ride to "+d.to;
-const hereCount=d=>d.members.filter(m=>m.here).length+(d.id===S.joined&&S.atPoint?1:0);
-const joinedCount=d=>d.members.length+(d.id===S.joined?1:0);
-const full=d=>d.cap&&joinedCount(d)>=d.cap;
-let toastT;
-function toast(m){S.toast=m;clearTimeout(toastT);toastT=setTimeout(()=>{S.toast="";render()},3200)}
-
-function tags(d){
-  let h=`<span class="tag">${TYPE[d.type].label}</span>`;
-  if(d.stepfree)h+=`<span class="tag ok">Step-free</span>`;
-  if(d.cap)h+=`<span class="tag am">${joinedCount(d)} of ${d.cap} seats</span>`;
-  return h;
-}
-function rowHTML(d){
-  const m=mins(d.at);
-  return `<button class="row${d.id===S.joined?" mine":""}" data-act="open" data-id="${d.id}">
-    <div class="t"><b>${hhmm(d.at)}</b><span>${m?"in "+m+" min":"leaving now"}</span></div>
-    <div><div class="dest">${ic(d.type)}${esc(title(d))}</div><div class="meet">Meet: ${esc(d.meet)}</div><div class="chips">${tags(d)}${d.id===S.joined?'<span class="tag ok">You are in</span>':""}</div></div>
-    <div class="cnt"><b>${joinedCount(d)}</b><span>joined</span><span class="here">${hereCount(d)} here</span></div>
-  </button>`;
-}
-function boardView(){
-  const list=S.deps.filter(d=>(S.filter==="all"||d.type===S.filter)&&(!S.stepOnly||d.stepfree)).sort((a,b)=>a.at-b.at);
-  const f=(k,l)=>`<button class="chip" data-act="filter" data-v="${k}" aria-pressed="${S.filter===k}">${l}</button>`;
-  return `<div class="lead"><h2>Leaving ${EVENT.name}</h2><span>${S.deps.reduce((n,d)=>n+joinedCount(d),0)} people in groups</span></div>
-  <div class="chips">${f("all","All")}${f("station","Stations")}${f("walk","Walking")}${f("ride","Shared rides")}
-    <button class="chip" data-act="step" aria-pressed="${S.stepOnly}">Step-free only</button></div>
-  <div class="board">${list.map(rowHTML).join("")||'<div class="card"><p>No departures match these filters. Start one below and others can join you.</p></div>'}</div>
-  <button class="dashed" data-act="create">+ Start a departure</button>
-  <p style="margin:0;color:var(--muted);font-size:12.5px">The board shows headcounts only. Names appear once you are inside a group.</p>`;
-}
-function memberRow(m,d){
-  return `<div class="mem"><div class="av">${esc(m.n[0])}</div>
-    <div><b>${esc(m.n)}</b><small>${d.type==="station"?esc(m.onward):"Attendee pass checked"}</small></div>
-    <div style="display:flex;gap:8px;align-items:center"><span class="st${m.here?" here":""}">${m.here?"At meeting point":"Joined"}</span><button class="link" data-act="block" data-n="${esc(m.n)}">Block</button></div></div>`;
-}
-function journeySteps(d){
-  const same=d.members.filter(m=>m.onward===S.me.onward&&S.me.onward!==ONWARD[0]).length;
-  if(d.type==="station")return [`Left ${EVENT.venue}`,`Walking to ${d.to} as a group`,`Arrived at ${d.to}`,
-    S.me.onward===ONWARD[0]?"Group splits at the station":`${same||"No"} ${same===1?"person continues":"people continue"} your way on the ${S.me.onward.split(",")[0]}`,"You: home and checked in"];
-  if(d.type==="walk")return [`Left ${EVENT.venue}`,"Halfway, staying on main roads",`Arrived in ${d.to}`,"You: home and checked in"];
-  return ["Car arrived, plate checked against the booking",`On the way to ${d.to}`,"First drop-off done","You: home and checked in"];
-}
-function groupView(){
-  const d=mine();
-  if(!d)return `<div class="lead"><h2>My group</h2></div><div class="card"><h3>You are not in a group yet</h3><p>Pick a departure on the board. You can leave again at any time and nobody is notified.</p><button class="btn" data-act="tab" data-v="board">See the board</button></div>`;
-  if(S.phase==="home")return `<div class="card" style="border-color:var(--safe)"><h3>Home safe at ${hhmm(now())}</h3><p>Your group can see that you checked in.${S.me.contact?" In the live version "+esc(S.me.contact)+" gets a message too.":""}</p>
-    <ul class="plain">${d.members.map(m=>`<li><b>${esc(m.n)}</b> ${m.n.charCodeAt(0)%3?"checked in":"still travelling"}</li>`).join("")}</ul>
-    <button class="btn ghost" data-act="finish">Done</button></div>`;
-  const check=hhmm(d.at+75*MIN);
-  if(S.phase==="moving"){
-    const st=journeySteps(d);
-    return `<div class="card"><p>On the way</p><h3>${esc(title(d))}</h3>
-      <ol class="steps">${st.map((s,i)=>`<li class="${i<S.step?"done":i===S.step?"now":""}">${esc(s)}</li>`).join("")}</ol>
-      <button class="btn safe" data-act="home">I'm home safe</button>
-      <div class="btns"><button class="btn line" data-act="share">Share my trip</button><button class="btn warn" data-act="help">I need help</button></div>
-      <p>No check-in by ${check}? Convoy asks you once, then alerts ${S.me.contact?esc(S.me.contact):"your trusted contact"}.</p></div>`;
-  }
-  const m=mins(d.at);
-  const same=d.members.filter(x=>x.onward===S.me.onward&&S.me.onward!==ONWARD[0]).length;
-  return `<div class="card"><p>${TYPE[d.type].label}</p><h3>${esc(title(d))}</h3>
-      <div class="big">${m?m+" min":"Leaving now"}</div>
-      <dl class="kv"><dt>Leaves</dt><dd>${hhmm(d.at)} sharp</dd><dt>Meet</dt><dd>${esc(d.meet)}</dd><dt>Route</dt><dd>${esc(d.info)}</dd>
-      ${d.fare?`<dt>Fare</dt><dd>About £${(d.fare/Math.max(2,joinedCount(d))).toFixed(2)} each with ${Math.max(2,joinedCount(d))} riders</dd>`:""}</dl>
-      <button class="btn ${S.atPoint?"ghost":""}" data-act="here">${S.atPoint?"You are marked at the meeting point":"I'm at the meeting point"}</button>
-      <button class="btn safe" data-act="setoff">We're setting off</button>
-      <div class="btns"><button class="btn line" data-act="leave">Leave quietly</button><button class="btn warn" data-act="help">I need help</button></div></div>
-    ${d.type==="station"?`<div class="card"><label class="f" for="onward">After the station I'm heading<select id="onward" data-bind="onward">${ONWARD.map(o=>`<option${o===S.me.onward?" selected":""}>${o}</option>`).join("")}</select></label>
-      <p>${S.me.onward===ONWARD[0]?"Tell the group your onward line to find people going your way.":same?`<b style="color:var(--safe)">${same} ${same===1?"person continues":"people continue"} your way.</b> Stick together past the station.`:"Nobody else on that line in this group yet."}</p></div>`:""}
-    <div class="card"><h3>${joinedCount(d)} in this group, ${hereCount(d)} at the meeting point</h3>
-      <div><div class="mem"><div class="av" style="background:var(--amber);color:#201503">${esc((S.me.name||"Y")[0].toUpperCase())}</div><div><b>${esc(S.me.name||"You")}</b><small>You</small></div><span class="st${S.atPoint?" here":""}">${S.atPoint?"At meeting point":"Joined"}</span></div>
-      ${d.members.map(x=>memberRow(x,d)).join("")}</div></div>`;
-}
-function safetyView(){
-  return `<div class="lead"><h2>Safety</h2></div>
-  <div class="card" style="${S.me.pass?"border-color:var(--safe)":""}"><div class="dest">${ic("shield")}${S.me.pass?"Attendee pass active":"No attendee pass yet"}</div>
-    <p>The pass confirms one thing: this person registered for ${EVENT.name} and checked in at the door today. It is issued by the organisers, never self-declared.</p>
-    ${S.me.pass?"":'<button class="btn" data-act="pass">Enter pass code</button>'}</div>
-  <div class="card"><label class="f" for="name">First name, shown only inside your group<input type="text" id="name" data-bind="name" value="${esc(S.me.name)}" placeholder="e.g. Alex" autocomplete="off"></label>
-    <label class="f" for="contact">Trusted contact for check-in alerts<input type="text" id="contact" data-bind="contact" value="${esc(S.me.contact)}" placeholder="Name or phone number" autocomplete="off"></label></div>
-  <div class="card"><h3>Event safety contact</h3><p><b style="color:var(--ink)">${EVENT.contact}</b> has agreed to receive reports tonight and act on them until the last group checks in.</p><button class="btn warn" data-act="help">Report a concern</button></div>
-  <div class="card"><h3>How Convoy protects you</h3><ul class="plain">
-    <li><b>Private browsing.</b> The board shows counts, never names or faces.</li>
-    <li><b>Fixed times.</b> Groups leave on the minute, so you can still make your train if nobody joins.</li>
-    <li><b>Quiet exit.</b> Leave or block without anyone being told.</li>
-    <li><b>Open until home.</b> The trip closes only when you check in.</li></ul></div>`;
-}
-function sheetHTML(){
-  if(!S.sheet)return "";
-  let b="";
-  if(S.sheet==="detail"){const d=D(S.openId);if(!d){S.sheet=null;return ""}
-    const isMine=d.id===S.joined;
-    b=`<div class="chips">${tags(d)}</div><h3>${esc(title(d))}</h3><p>${TYPE[d.type].verb}. ${esc(d.info)}.</p>
-    <dl class="kv"><dt>Leaves</dt><dd>${hhmm(d.at)}, in ${mins(d.at)} min</dd><dt>Meet</dt><dd>${esc(d.meet)}</dd><dt>Joined</dt><dd>${joinedCount(d)} people</dd><dt>Already there</dt><dd>${hereCount(d)} at the meeting point</dd>
-    ${d.fare?`<dt>Fare</dt><dd>About £${(d.fare/Math.max(2,joinedCount(d)+(isMine?0:1))).toFixed(2)} each if you join</dd>`:""}</dl>
-    ${joinedCount(d)<2&&!isMine?'<p style="color:var(--amber)">Only one person so far. You would make it a pair.</p>':""}
-    ${isMine?'<button class="btn" data-act="tab" data-v="group">Open my group</button>':full(d)?'<button class="btn" disabled>Car is full</button>':`<button class="btn" data-act="join" data-id="${d.id}">${S.me.pass?"Join this departure":"Join with attendee pass"}</button>`}
-    <p>Names stay hidden until you join. Everyone inside holds an attendee pass.</p>`;
-  }else if(S.sheet==="pass"){
-    b=`<h3>Enter your attendee pass</h3><p>Organisers hand out the code at check-in. It proves you registered for ${EVENT.name} and came through the door today.</p>
-    <label class="f" for="code">Pass code<input type="text" id="code" data-bind-s="code" value="${esc(S.code)}" placeholder="Demo code: HACK26" autocomplete="off" autocapitalize="characters"></label>
-    ${S.codeErr?`<p style="color:var(--alert)">${esc(S.codeErr)}</p>`:""}
-    <button class="btn" data-act="passok">Activate pass</button>`;
-  }else if(S.sheet==="create"){const f=S.draft;
-    b=`<h3>Start a departure</h3><p>It goes on the board with a fixed time. Others see the headcount, not your name.</p>
-    <label class="f" for="d-type">Type<select id="d-type" data-draft="type">${Object.keys(TYPE).map(k=>`<option value="${k}"${f.type===k?" selected":""}>${TYPE[k].label}</option>`).join("")}</select></label>
-    <label class="f" for="d-to">${f.type==="station"?"Station":"Destination area"}<input type="text" id="d-to" data-draft="to" value="${esc(f.to)}" placeholder="${f.type==="station"?"e.g. Russell Square":"e.g. Kentish Town"}" autocomplete="off"></label>
-    <label class="f" for="d-in">Leaving in<select id="d-in" data-draft="inMin">${[10,15,20,30,45].map(n=>`<option value="${n}"${+f.inMin===n?" selected":""}>${n} minutes</option>`).join("")}</select></label>
-    <label class="f" for="d-meet">Meeting point<select id="d-meet" data-draft="meet">${MEETS.map(x=>`<option${f.meet===x?" selected":""}>${x}</option>`).join("")}</select></label>
-    <label class="chk" for="d-sf"><input type="checkbox" id="d-sf" data-draft="stepfree"${f.stepfree?" checked":""}>This route is step-free</label>
-    <button class="btn" data-act="createok">Put it on the board</button>`;
-  }else if(S.sheet==="help"){
-    b=`<h3>What do you need?</h3>
-    <button class="btn line" data-act="report">Tell the event safety contact</button><p>${EVENT.contact}. Your group is not told who reported.</p>
-    <button class="btn line" data-act="leave">Leave this group quietly</button>
-    <div class="card" style="border-color:var(--alert)"><b>In immediate danger, call 999</b><p>British Transport Police: text 61016 from any station or train.</p></div>`;
-  }
-  return `<div class="sheetwrap" data-act="close"><div class="sheet" role="dialog" aria-modal="true">${b}<button class="link" data-act="close" style="align-self:center">Close</button></div></div>`;
-}
-function render(){
-  const app=document.getElementById("app"),a=document.activeElement,fid=a&&a.id,sel=a&&a.selectionStart;
-  const sc=app.querySelector(".scroll"),top=sc?sc.scrollTop:0;
-  const tabs=[["board","Board"],["group","My group"],["safety","Safety"]];
-  app.innerHTML=`<header><div class="logo"><i><b></b><b></b><b></b></i>Convoy</div><div class="ev"><b>${EVENT.name}, ends ${EVENT.ends}</b>${EVENT.venue}</div></header>
-    <div class="scroll">${S.tab==="board"?boardView():S.tab==="group"?groupView():safetyView()}</div>
-    <nav>${tabs.map(([k,l])=>`<button data-act="tab" data-v="${k}" aria-current="${S.tab===k}">${l}${k==="group"&&S.joined?'<span class="dot"></span>':""}</button>`).join("")}</nav>
-    ${sheetHTML()}${S.toast?`<div class="toast" role="status">${esc(S.toast)}</div>`:""}`;
-  const ns=app.querySelector(".scroll");if(ns)ns.scrollTop=top;
-  if(fid){const el=document.getElementById(fid);if(el){el.focus();try{if(sel!=null&&el.setSelectionRange)el.setSelectionRange(sel,sel)}catch(e){}}}
-}
-function doJoin(id){
-  const d=D(id);if(!d||full(d))return;
-  if(S.joined&&S.joined!==id)S.atPoint=false;
-  S.joined=id;S.phase="waiting";S.step=0;S.atPoint=false;S.sheet=null;S.tab="group";
-  d.members=d.members.filter(m=>!S.blocked.includes(m.n));
-  toast("You joined. The group leaves at "+hhmm(d.at)+".");
-}
-const ACT={
-  tab:e=>{S.tab=e.dataset.v;S.sheet=null},
-  filter:e=>{S.filter=e.dataset.v},
-  step:()=>{S.stepOnly=!S.stepOnly},
-  open:e=>{S.openId=e.dataset.id;S.sheet="detail"},
-  close:(e,ev)=>{if(ev.target===e)S.sheet=null},
-  join:e=>{if(!S.me.pass){S.pending=e.dataset.id;S.sheet="pass";return}doJoin(e.dataset.id)},
-  pass:()=>{S.sheet="pass"},
-  passok:()=>{if(S.code.trim().toUpperCase()==="HACK26"){S.me.pass=true;S.codeErr="";save();S.sheet=null;toast("Attendee pass active.");
-      if(S.pending==="create"){S.pending=null;S.sheet="create"}else if(S.pending){const p=S.pending;S.pending=null;doJoin(p)}}
-    else S.codeErr="That code is not valid for this event. Ask at the organiser desk."},
-  create:()=>{if(!S.me.pass){S.pending="create";S.sheet="pass";return}S.sheet="create"},
-  createok:()=>{const f=S.draft;if(!f.to.trim()){toast("Add a station or destination first.");return}
-    const d=dep(f.type,f.to.trim(),+f.inMin,0,0,{meet:f.meet,stepfree:f.stepfree,cap:f.type==="ride"?4:null,fare:f.type==="ride"?22:0,info:f.type==="ride"?"One car, fare split evenly":"Route set by the group starter"});
-    S.deps.push(d);S.draft.to="";doJoin(d.id);toast("Your departure is on the board.")},
-  here:()=>{S.atPoint=!S.atPoint},
-  setoff:()=>{S.phase="moving";S.step=0;toast("Trip started. Check in when you are home.")},
-  home:()=>{S.phase="home"},
-  finish:()=>{S.joined=null;S.phase="waiting";S.tab="board"},
-  leave:()=>{S.joined=null;S.atPoint=false;S.phase="waiting";S.sheet=null;S.tab="board";toast("You left. Nobody was notified.")},
-  block:e=>{const n=e.dataset.n;S.blocked.push(n);const d=mine();if(d)d.members=d.members.filter(m=>m.n!==n);toast(n+" will not be placed in a group with you again.")},
-  help:()=>{S.sheet="help"},
-  report:()=>{S.sheet=null;toast("Demo: in the live version this pages "+EVENT.contact+".")},
-  share:()=>{const d=mine();const t=`I'm travelling home from ${EVENT.name} with a Convoy group (${title(d)}). I'll check in when I'm home.`;
-    (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast("Trip message copied. Paste it to someone you trust.")).catch(()=>toast("Could not copy on this device.")).finally(render)}
-};
-document.addEventListener("click",ev=>{const e=ev.target.closest("[data-act]");if(!e)return;const f=ACT[e.dataset.act];if(f){f(e,ev);render()}});
-document.addEventListener("input",ev=>{const e=ev.target;
-  if(e.dataset.bind){S.me[e.dataset.bind]=e.value;save();if(e.tagName==="SELECT")render()}
-  else if(e.dataset.bindS){S[e.dataset.bindS]=e.value}
-  else if(e.dataset.draft){S.draft[e.dataset.draft]=e.type==="checkbox"?e.checked:e.value;if(e.tagName==="SELECT")render()}});
-document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&S.sheet){S.sheet=null;render()}if(ev.key==="Enter"&&ev.target.id==="code"){ACT.passok();render()}});
-// Simulated live activity: people join, arrive at meeting points, departures roll over.
-setInterval(()=>{
-  const d=rnd(S.deps),used=d.members.map(m=>m.n),free=NAMES.filter(n=>!used.includes(n)&&!S.blocked.includes(n));
-  if(Math.random()<.55&&free.length&&!full(d)&&d.members.length<9)d.members.push({n:rnd(free),here:false,onward:rnd(ONWARD)});
-  else{const w=d.members.find(m=>!m.here);if(w&&mins(d.at)<14)w.here=true}
-  S.deps.forEach(x=>{if(x.at<now()-MIN&&x.id!==S.joined){x.at=now()+(25+Math.floor(Math.random()*15))*MIN;x.members=x.members.slice(0,1).map(m=>({...m,here:false}))}});
-  const m=mine();if(m&&S.phase==="moving"&&S.step<journeySteps(m).length-1)S.step++;
-  const a=document.activeElement;if(a&&a.tagName==="SELECT")return;
-  render();
-},5000);
-render();
-</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="app.js"></script>
 </body>
 </html>
