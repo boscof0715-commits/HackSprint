@@ -31,7 +31,7 @@ http.createServer(async (req, res) => {
     res.end(data);
   } catch { res.statusCode = 404; res.end("Not found"); }
 }).listen(PORT, "0.0.0.0", () => {
-  console.log(`Convoy is running: http://localhost:${PORT}`);
+  console.log(`Sameway is running: http://localhost:${PORT}`);
   for (const list of Object.values(os.networkInterfaces()))
     for (const n of list || []) if (n.family === "IPv4" && !n.internal) console.log(`On the same Wi-Fi:  http://${n.address}:${PORT}`);
 });

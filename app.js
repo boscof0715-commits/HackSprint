@@ -1,4 +1,4 @@
-// Convoy client. The board lives on the server (/api/state); this file renders it and sends actions.
+// Sameway client. The board lives on the server (/api/state); this file renders it and sends actions.
 const EVENT={name:"HackSprint",venue:"UCL, Gower Street",contact:"Sam, organiser desk",ends:"23:30"};
 const MEETS=["Main doors, by the registration desk","Side exit on Gordon Street","Pick-up bay outside the main doors"];
 const ONWARD=["I finish at the station","Northern line, northbound","Northern line, southbound","Victoria line, northbound","Victoria line, southbound","Piccadilly line","Overground or rail"];
@@ -144,7 +144,7 @@ function journeySteps(d,me){
 // Never two strangers alone: three or more to set off, or a pair only when both agree.
 function ruleHTML(d,me){
   if(d.joined>=3)return "";
-  if(d.joined===1)return `<p class="rule">Nobody else has joined yet. Convoy never sends a group off below three people without everyone agreeing. You can leave at any time and still make your train.</p>`;
+  if(d.joined===1)return `<p class="rule">Nobody else has joined yet. Sameway never sends a group off below three people without everyone agreeing. You can leave at any time and still make your train.</p>`;
   const other=d.members.find(m=>!m.me);
   return `<div class="rule"><p>Groups set off with three or more. You are two, so both of you must agree to go as a pair.</p>
     <button class="btn line" data-act="pairok">${me.pairOk?"You agreed to go as a pair. Tap to undo":"I'm happy to go as a pair"}</button>
@@ -172,7 +172,7 @@ function groupView(){
       <ol class="steps">${st.map((s,i)=>`<li class="${i<step?"done":i===step?"now":""}">${esc(s)}</li>`).join("")}</ol>
       <button class="btn safe" data-act="home">I'm home safe</button>
       <div class="btns"><button class="btn line" data-act="share">Share my trip</button><button class="btn warn" data-act="help">I need help</button></div>
-      <p>No check-in by ${check}? Convoy asks you once, then alerts ${S.me.contact?esc(S.me.contact):"your trusted contact"}.</p></div>
+      <p>No check-in by ${check}? Sameway asks you once, then alerts ${S.me.contact?esc(S.me.contact):"your trusted contact"}.</p></div>
       <div class="card"><h3>Check-ins</h3><ul class="plain">${d.members.map(m=>`<li><b>${esc(m.me?"You":m.n)}</b> ${m.home?"home at "+hhmm(m.home):"still travelling"}</li>`).join("")}</ul></div>`;
   }
   const m=mins(d.at);
@@ -209,7 +209,7 @@ function safetyView(){
   <div class="card"><label class="f" for="contact">Trusted contact for check-in alerts<input type="text" id="contact" data-bind="contact" value="${esc(S.me.contact)}" placeholder="Name or phone number" maxlength="40" autocomplete="off"></label>
     <p>Your trusted contact stays on this phone. It is not sent to the board.</p></div>
   <div class="card"><h3>Event safety contact</h3><p><b style="color:var(--ink)">${EVENT.contact}</b> has agreed to receive reports tonight and act on them until the last group checks in.</p><button class="btn warn" data-act="help">Report a concern</button></div>
-  <div class="card"><h3>How Convoy protects you</h3><ul class="plain">
+  <div class="card"><h3>How Sameway protects you</h3><ul class="plain">
     <li><b>Private browsing.</b> The board shows counts, never names or faces.</li>
     <li><b>Never two strangers alone.</b> Groups set off with three or more, or as a pair only when both agree.</li>
     <li><b>Group code.</b> Everyone in your group shows the same code at the meeting point.</li>
@@ -277,7 +277,7 @@ function sheetHTML(){
     ${S.photoDraft?'<button class="btn" data-act="photook">Use this photo</button>':""}
     <p>Only a group leader you ask to join, and then your own group, can see it.</p>`;
   }else if(S.sheet==="pay"){const d=D(S.pending);if(!d){S.sheet=null;return ""}
-    b=`<h3>Authorise your share</h3><p>The leader books and pays Uber. Convoy collects each rider's share and pays the leader back.</p>
+    b=`<h3>Authorise your share</h3><p>The leader books and pays Uber. Sameway collects each rider's share and pays the leader back.</p>
     ${fareHTML(d,1)}
     <p class="rule">You authorise a hold of up to ${gbp(d.maxShare)}, the share if only two people ride. You are charged your exact share when the car sets off, and nothing if you are declined or leave before then.</p>
     <button class="btn" data-act="payok">Authorise up to ${gbp(d.maxShare)}</button>
@@ -295,7 +295,7 @@ function render(){
   const sc=app.querySelector(".scroll"),top=sc?sc.scrollTop:0,sh=app.querySelector(".sheet"),shTop=sh?sh.scrollTop:0;
   const tabs=[["board","Board"],["group","My group"],["safety","Safety"]];if(S.okey)tabs.push(["org","Organiser"]);
   const md=mine(),nreq=md&&md.requests?md.requests.length:0;
-  const html=`<header><div class="logo"><i><b></b><b></b><b></b></i>Convoy<span class="live${S.live?" on":""}">${S.live?"Live":"Offline"}</span></div><div class="ev"><b>${EVENT.name}, ends ${EVENT.ends}</b>${EVENT.venue}</div></header>
+  const html=`<header><div class="logo"><i><b></b><b></b><b></b></i>Sameway<span class="live${S.live?" on":""}">${S.live?"Live":"Offline"}</span></div><div class="ev"><b>${EVENT.name}, ends ${EVENT.ends}</b>${EVENT.venue}</div></header>
     <div class="scroll">${S.tab==="board"?boardView():S.tab==="group"?groupView():S.tab==="org"?orgView():safetyView()}</div>
     <nav>${tabs.map(([k,l])=>`<button data-act="tab" data-v="${k}" aria-current="${S.tab===k}">${l}${k==="group"&&nreq?`<span class="badge">${nreq}</span>`:k==="group"&&(md||S.me.pendingId)?'<span class="dot"></span>':""}</button>`).join("")}</nav>
     ${sheetHTML()}${S.toast?`<div class="toast" role="status">${esc(S.toast)}</div>`:""}`;
@@ -363,7 +363,7 @@ const ACT={
   block:async e=>{const v=await api("block",{k:e.dataset.k});if(v.ok)toast(e.dataset.n+" is blocked and can't join your groups. Leave quietly if you want out now.")},
   help:()=>{S.sheet="help"},
   report:async()=>{const v=await api("report");S.sheet=null;if(v.ok)toast("Report logged for "+EVENT.contact+". Demo: there is no organiser inbox yet.")},
-  share:()=>{const d=mine();if(!d)return;const t=`I'm travelling home from ${EVENT.name} with a Convoy group (${title(d)}). I'll check in when I'm home.`;
+  share:()=>{const d=mine();if(!d)return;const t=`I'm travelling home from ${EVENT.name} with a Sameway group (${title(d)}). I'll check in when I'm home.`;
     (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast("Trip message copied. Paste it to someone you trust.")).catch(()=>toast("Could not copy on this device.")).finally(render)}
 };
 document.addEventListener("click",ev=>{const e=ev.target.closest("[data-act]");if(!e)return;const f=ACT[e.dataset.act];if(!f)return;

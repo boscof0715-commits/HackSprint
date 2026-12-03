@@ -1,4 +1,4 @@
-// Convoy shared board: one JSON state, kept in memory and persisted to Vercel Blob when a store is connected.
+// Sameway shared board: one JSON state, kept in memory and persisted to Vercel Blob when a store is connected.
 // Names are only ever returned to members of a group. Everyone else gets headcounts.
 import { put, list } from "@vercel/blob";
 
