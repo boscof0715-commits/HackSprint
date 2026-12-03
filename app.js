@@ -22,7 +22,8 @@ if(!UID){UID=[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(1
 
 const S={
   tab:"board",filter:"all",stepOnly:false,sheet:null,openId:null,pending:null,toast:"",
-  me:{name:"",contact:"",onward:ONWARD[0],pass:false,ticket:"",passAt:0},
+  me:{name:"",contact:"",onward:ONWARD[0],pass:false,ticket:"",passAt:0,photoAt:0,pendingId:null},
+  photo:ls.get("convoy-photo")||"",photoDraft:"",okey:"",org:null,
   deps:[],loaded:false,live:false,
   draft:{type:"station",to:"",inMin:"15",meet:MEETS[0],stepfree:false},code:"",pname:"",codeErr:"",rkey:""
 };
@@ -30,10 +31,33 @@ try{const s=JSON.parse(ls.get("convoy-me")||"null");if(s){S.me.contact=s.contact
 const save=()=>ls.set("convoy-me",JSON.stringify({contact:S.me.contact,onward:S.me.onward}));
 
 // ---- server sync ----
-let seq=0,applied=0,polling=false;
+let seq=0,applied=0,polling=false,declAck=false;
+const photoCache={};
+// Photos are fetched one by one, and only for people the server says you may see.
+function photoOf(k,ver){
+  if(!ver)return "";
+  const key=k+":"+ver,c=photoCache[key];
+  if(c===undefined){photoCache[key]="";api("getphoto",{k}).then(v=>{if(v.photo&&/^data:image\/jpeg;base64,/.test(v.photo)){photoCache[key]=v.photo;render()}else delete photoCache[key]})}
+  return c||"";
+}
+const avatar=(m,big)=>{const p=m.me?S.photo:photoOf(m.k,m.ph);
+  return p?`<img class="av${big?" big":""}" src="${esc(p)}" alt="">`:`<div class="av${big?" big":""}"${m.me?' style="background:var(--amber);color:#201503"':""}>${esc((m.n||"?")[0].toUpperCase())}</div>`};
+async function shrink(file){
+  const url=URL.createObjectURL(file);
+  try{const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});
+    const k=Math.min(1,360/Math.max(img.width,img.height)),c=document.createElement("canvas");
+    c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+    return c.toDataURL("image/jpeg",0.72)}finally{URL.revokeObjectURL(url)}
+}
 function apply(v,n){
   if(!v||!v.deps||n<applied)return;
-  applied=n;OFF=v.now-Date.now();S.deps=v.deps;S.me.pass=v.me.pass;S.me.name=v.me.name;S.me.ticket=v.me.ticket;S.me.passAt=v.me.passAt;
+  applied=n;OFF=v.now-Date.now();const prevDeps=S.deps;S.deps=v.deps;const had=S.me.pendingId,wasMine=prevDeps.some(d=>d.mine);
+  S.me.pass=v.me.pass;S.me.name=v.me.name;S.me.ticket=v.me.ticket;S.me.passAt=v.me.passAt;S.me.photoAt=v.me.photoAt;S.me.pendingId=v.me.pendingId;
+  if(had&&!S.me.pendingId&&!v.me.declined){
+    if(S.deps.some(d=>d.mine)&&!wasMine){toast("You're in. The group leader accepted you.");S.tab="group"}
+    else if(!wasMine)toast("That departure is no longer available.");
+  }
+  if(v.me.declined&&!declAck){declAck=true;toast(v.me.declined+": the leader did not accept your request. Nobody else was told.");api("ackdecline").then(()=>{declAck=false})}
   S.loaded=true;S.live=true;
 }
 async function api(op,data={}){
@@ -46,12 +70,13 @@ async function api(op,data={}){
 async function poll(){
   if(document.hidden||polling)return;
   polling=true;const n=++seq;
+  if(S.tab==="org"&&S.okey)api("admin",{key:S.okey}).then(v=>{if(v.admin)S.org=v.admin});
   try{const r=await fetch("/api/state",{headers:{"x-convoy-uid":UID},cache:"no-store"});apply(await r.json(),n)}catch(e){S.live=false}
   polling=false;
   const a=document.activeElement;if(a&&a.tagName==="SELECT")return;
   render();
 }
-const ERR={full:"That group just filled up.",gone:"That departure has already left.",busy:"The board is busy. Try again in a moment.",empty:"Add a station or destination first.",badkey:"That organiser key is not right.",few:"Groups set off with three or more people, or as a pair when both agree."};
+const ERR={full:"That group just filled up.",gone:"That departure has already left.",busy:"The board is busy. Try again in a moment.",empty:"Add a station or destination first.",badkey:"That organiser key is not right.",declined:"This group did not accept your request earlier.",notleader:"Only the group leader can do that.",badphoto:"That photo did not work. Try taking it again.",few:"Groups set off with three or more people, or as a pair when both agree."};
 
 const D=id=>S.deps.find(d=>d.id===id);
 const mine=()=>S.deps.find(d=>d.mine);
@@ -67,6 +92,7 @@ function tags(d){
   if(d.stepfree)h+=`<span class="tag ok">Step-free</span>`;
   if(d.cap)h+=`<span class="tag am">${d.joined} of ${d.cap} seats</span>`;
   if(d.need&&!d.started)h+=`<span class="tag">Needs ${d.need} more</span>`;
+  if(d.requested)h+=`<span class="tag am">Request pending</span>`;
   return h;
 }
 function rowHTML(d){
@@ -84,14 +110,14 @@ function boardView(){
   return `<div class="lead"><h2>Leaving ${EVENT.name}</h2><span>${S.deps.reduce((n,d)=>n+d.joined,0)} people in groups</span></div>
   <div class="chips">${f("all","All")}${f("station","Stations")}${f("walk","Walking")}${f("ride","Shared rides")}
     <button class="chip" data-act="step" aria-pressed="${S.stepOnly}">Step-free only</button></div>
-  <div class="board">${list.map(rowHTML).join("")||'<div class="card"><p>No departures match these filters. Start one below and others can join you.</p></div>'}</div>
+  <div class="board">${list.map(rowHTML).join("")||(S.deps.some(d=>!d.started)?'<div class="card"><p>No departures match these filters.</p></div>':'<div class="card"><h3>No groups yet</h3><p>Be the first. Start a departure, pick a time and a meeting point, and others can ask to join you.</p></div>')}</div>
   <button class="dashed" data-act="create">+ Start a departure</button>
-  <p style="margin:0;color:var(--muted);font-size:12.5px">The board shows headcounts only. Names appear once you are inside a group.</p>`;
+  <p style="margin:0;color:var(--muted);font-size:12.5px">Every group is private. The board shows headcounts only, and the group leader approves each person who asks to join.</p>`;
 }
 function memberRow(m,d){
-  if(m.me)return `<div class="mem"><div class="av" style="background:var(--amber);color:#201503">${esc((m.n||"Y")[0].toUpperCase())}</div><div><b>${esc(m.n)}</b><small>You</small></div><span class="st${m.here?" here":""}">${m.here?"At meeting point":"Joined"}</span></div>`;
-  return `<div class="mem"><div class="av">${esc((m.n||"?")[0].toUpperCase())}</div>
-    <div><b>${esc(m.n)}</b><small>${d.type==="station"?esc(m.onward):"Attendee pass checked"}</small></div>
+  if(m.me)return `<div class="mem">${avatar(m)}<div><b>${esc(m.n)}</b><small>You${m.leader?", group leader":""}</small></div><span class="st${m.here?" here":""}">${m.here?"At meeting point":"Joined"}</span></div>`;
+  return `<div class="mem">${avatar(m)}
+    <div><b>${esc(m.n)}</b><small>${m.leader?"Group leader. ":""}${d.type==="station"?esc(m.onward):"Attendee pass checked"}</small></div>
     <div style="display:flex;gap:8px;align-items:center"><span class="st${m.here?" here":""}">${m.here?"At meeting point":"Joined"}</span>${m.blocked?'<span class="tag" style="color:var(--alert)">Blocked</span>':`<button class="link" data-act="block" data-k="${esc(m.k)}" data-n="${esc(m.n)}">Block</button>`}</div></div>`;
 }
 function journeySteps(d,me){
@@ -111,7 +137,12 @@ function ruleHTML(d,me){
     <p>${esc(other?other.n:"The other person")} ${other&&other.pairOk?"has agreed.":"has not agreed yet."}</p></div>`;
 }
 function groupView(){
-  const d=mine(),me=meIn(d);
+  const d=mine(),me=meIn(d),pd=S.me.pendingId&&D(S.me.pendingId);
+  if((!d||!me)&&pd)return `<div class="lead"><h2>My group</h2></div><div class="card"><p>Request sent</p><h3>${esc(title(pd))}</h3>
+    <div class="big">Waiting for the leader</div>
+    <dl class="kv"><dt>Leaves</dt><dd>${hhmm(pd.at)}, in ${mins(pd.at)} min</dd><dt>Meet</dt><dd>${esc(pd.meet)}</dd></dl>
+    <p>The group leader can see your first name and your venue photo. You will be let in or told quietly if not.</p>
+    <button class="btn line" data-act="cancel">Cancel my request</button></div>`;
   if(!d||!me)return `<div class="lead"><h2>My group</h2></div><div class="card"><h3>You are not in a group yet</h3><p>Pick a departure on the board. You can leave again at any time and nobody is notified.</p><button class="btn" data-act="tab" data-v="board">See the board</button></div>`;
   if(me.home)return `<div class="card" style="border-color:var(--safe)"><h3>Home safe at ${hhmm(me.home)}</h3><p>Your group can see that you checked in.${S.me.contact?" In the live version "+esc(S.me.contact)+" gets a message too.":""}</p>
     <ul class="plain">${d.members.filter(m=>!m.me).map(m=>`<li><b>${esc(m.n)}</b> ${m.home?"checked in at "+hhmm(m.home):"still travelling"}</li>`).join("")}</ul></div>
@@ -143,6 +174,10 @@ function groupView(){
       <p>${ic("shield")} The organisers know who holds each pass, and this trip is logged.</p></div>
     ${d.type==="station"?`<div class="card"><label class="f" for="onward">After the station I'm heading<select id="onward" data-bind="onward">${ONWARD.map(o=>`<option${o===me.onward?" selected":""}>${o}</option>`).join("")}</select></label>
       <p>${me.onward===ONWARD[0]?"Tell the group your onward line to find people going your way.":same?`<b style="color:var(--safe)">${same} ${same===1?"person continues":"people continue"} your way.</b> Stick together past the station.`:"Nobody else on that line in this group yet."}</p></div>`:""}
+    ${d.leaderMe?`<div class="card" style="${d.requests&&d.requests.length?"border-color:var(--amber);order:-1":""}"><h3>Requests to join${d.requests&&d.requests.length?" ("+d.requests.length+")":""}</h3>
+      ${d.requests&&d.requests.length?d.requests.map(r=>`<div class="req">${avatar(r,true)}<div><b>${esc(r.n)}</b><small>Asked at ${hhmm(r.at)}. Venue photo taken at ${r.ph?hhmm(r.ph):"unknown"}.</small>
+        <div class="btns"><button class="btn safe" data-act="decide" data-k="${esc(r.k)}" data-ok="1">Accept</button><button class="btn line" data-act="decide" data-k="${esc(r.k)}" data-ok="0">Decline</button></div></div></div>`).join("")
+      :"<p>You lead this group, so you decide who joins. People who ask appear here with their name and a photo taken inside the venue.</p>"}</div>`:""}
     <div class="card"><h3>${d.joined} in this group, ${d.here} at the meeting point</h3>
       <div>${[...d.members].sort((a,b)=>(b.me?1:0)-(a.me?1:0)).map(x=>memberRow(x,d)).join("")}</div></div>`;
 }
@@ -152,6 +187,9 @@ function safetyView(){
     ${S.me.pass?`<dl class="kv"><dt>Ticket</dt><dd>${esc(S.me.ticket)}</dd><dt>Name on ticket</dt><dd>${esc(S.me.name)}</dd><dt>Activated</dt><dd>${hhmm(S.me.passAt)}, on this phone only</dd></dl>`:""}
     <p>The pass is tied to one named ticket and one phone. Your name comes from the ticket, so nobody can pick a new one. The organisers know who holds each pass.</p>
     ${S.me.pass?"":'<button class="btn" data-act="pass">Enter pass code</button>'}</div>
+  <div class="card"><h3>Your venue photo</h3>
+    <div class="req">${S.photo&&S.me.photoAt?`<img class="av big" src="${esc(S.photo)}" alt="">`:'<div class="av big">?</div>'}<div><p>${S.me.photoAt?"Taken at "+hhmm(S.me.photoAt)+". ":""}A photo of you inside the venue. Only a group leader you ask to join, and then your group, can see it.</p>
+    <button class="btn line" data-act="photo">${S.me.photoAt?"Retake photo":"Take venue photo"}</button></div></div></div>
   <div class="card"><label class="f" for="contact">Trusted contact for check-in alerts<input type="text" id="contact" data-bind="contact" value="${esc(S.me.contact)}" placeholder="Name or phone number" maxlength="40" autocomplete="off"></label>
     <p>Your trusted contact stays on this phone. It is not sent to the board.</p></div>
   <div class="card"><h3>Event safety contact</h3><p><b style="color:var(--ink)">${EVENT.contact}</b> has agreed to receive reports tonight and act on them until the last group checks in.</p><button class="btn warn" data-act="help">Report a concern</button></div>
@@ -163,7 +201,21 @@ function safetyView(){
     <li><b>Fixed times.</b> Groups leave on the minute, so you can still make your train if nobody joins.</li>
     <li><b>Quiet exit.</b> Leave or block without anyone being told.</li>
     <li><b>Open until home.</b> The trip closes only when you check in.</li></ul></div>
-  <button class="link" data-act="reset" style="align-self:center">Organiser: reset the demo board</button>`;
+  <button class="link" data-act="orgopen" style="align-self:center">Organiser sign-in</button>`;
+}
+function orgView(){
+  const o=S.org;
+  if(!o)return `<div class="lead"><h2>Organiser</h2></div><div class="card"><p>Loading.</p></div>`;
+  const st=o.stats,tile=(n,l)=>`<div class="tile"><b>${n}</b><span>${l}</span></div>`;
+  return `<div class="lead"><h2>Organiser</h2><span>${EVENT.name}, live</span></div>
+  <div class="tiles">${tile(st.passes,"passes active")}${tile(st.inGroups,"in groups")}${tile(st.travelling,"travelling")}${tile(st.home,"home safe")}</div>
+  <div class="card" style="${o.reports.length?"border-color:var(--alert)":""}"><h3>Reports (${o.reports.length})</h3>${o.reports.length?`<ul class="plain">${o.reports.map(r=>`<li><b>${esc(r.by.n)}</b> (${esc(r.by.t)}) at ${hhmm(r.at)}, ${esc(r.trip)}</li>`).join("")}</ul>`:"<p>No reports tonight.</p>"}</div>
+  <div class="card"><h3>Would not travel again (${o.concerns.length})</h3>${o.concerns.length?`<ul class="plain">${o.concerns.map(c=>`<li><b>${esc(c.about.n)}</b> (${esc(c.about.t)}), flagged by ${esc(c.by.n)} at ${hhmm(c.at)}</li>`).join("")}</ul>`:"<p>No concerns raised after trips.</p>"}</div>
+  <div class="card"><h3>Groups (${o.trips.length})</h3>${o.trips.length?o.trips.map(t=>`<div class="trip"><b>${esc(t.title)}</b><small>${t.started?"Set off "+hhmm(t.started):"Leaves "+hhmm(t.at)}. Leader ${esc(t.leader)}. Code ${esc(t.code)}.${t.pending?" "+t.pending+" waiting to join.":""}</small>
+    <ul class="plain">${t.members.map(m=>`<li><b>${esc(m.n)}</b> (${esc(m.t)}) ${m.home?'<span style="color:var(--safe)">home at '+hhmm(m.home)+"</span>":t.started?'<span style="color:var(--amber)">travelling</span>':m.here?"at meeting point":"joined"}</li>`).join("")}</ul></div>`).join(""):"<p>No groups yet.</p>"}</div>
+  <div class="card"><h3>Passes (${o.passes.length})</h3>${o.passes.length?o.passes.map(p=>`<div class="mem"><div class="av">${esc((p.n||"?")[0].toUpperCase())}</div><div><b>${esc(p.n)}</b><small>${esc(p.t)}, activated ${hhmm(p.at)}${p.no?". "+p.no+" would not travel again":""}</small></div>
+    ${p.revoked?'<span class="tag" style="color:var(--alert)">Revoked</span>':`<button class="mini" data-act="revoke" data-pid="${esc(p.pid)}">Revoke</button>`}</div>`).join(""):"<p>No passes activated yet.</p>"}</div>
+  <button class="btn warn" data-act="orgreset">Clear the board</button>`;
 }
 function sheetHTML(){
   if(!S.sheet)return "";
@@ -175,8 +227,9 @@ function sheetHTML(){
     ${d.joined<2&&!d.mine?'<p style="color:var(--amber)">Only one person so far. You would make it a pair.</p>':""}
     ${d.flagged&&!d.mine?'<p style="color:var(--alert)">Someone you blocked is in this group. Only you can see this note.</p>':""}
     ${d.mine?'<button class="btn" data-act="tab" data-v="group">Open my group</button>':full(d)?'<button class="btn" disabled>Car is full</button>':
-      `<button class="btn" data-act="join" data-id="${esc(d.id)}">${S.me.pass?"Join this departure":"Join with attendee pass"}</button>`}
-    <p>Names stay hidden until you join. Everyone inside holds a pass tied to a named ticket.${d.need&&!d.mine?" This group sets off once it has three people.":""}</p>`;
+      d.requested?'<button class="btn" disabled>Request pending</button><button class="btn line" data-act="cancel">Cancel my request</button>':
+      `<button class="btn" data-act="join" data-id="${esc(d.id)}">Ask to join</button>`}
+    <p>This is a private group. The leader sees your first name and a photo of you taken inside the venue, then accepts or declines. Everyone inside holds a pass tied to a named ticket.${d.need&&!d.mine?" This group sets off once it has three people.":""}</p>`;
   }else if(S.sheet==="pass"){
     b=`<h3>Activate your attendee pass</h3><p>Your pass is tied to your ${EVENT.name} ticket and to this phone. In the live version, door staff activate it when they scan your ticket, and your name is filled in from the booking.</p>
     <label class="f" for="pname">First name on your ticket<input type="text" id="pname" data-bind-s="pname" value="${esc(S.pname)}" placeholder="e.g. Alex" maxlength="20" autocomplete="off"></label>
@@ -184,7 +237,7 @@ function sheetHTML(){
     ${S.codeErr?`<p style="color:var(--alert)">${esc(S.codeErr)}</p>`:""}
     <button class="btn" data-act="passok">Activate pass</button>`;
   }else if(S.sheet==="create"){const f=S.draft;
-    b=`<h3>Start a departure</h3><p>It goes on the board with a fixed time. Others see the headcount, not your name.</p>
+    b=`<h3>Start a departure</h3><p>It goes on the board with a fixed time. You lead the group and approve everyone who asks to join. Others see the headcount, not your name.</p>
     <label class="f" for="d-type">Type<select id="d-type" data-draft="type">${Object.keys(TYPE).map(k=>`<option value="${k}"${f.type===k?" selected":""}>${TYPE[k].label}</option>`).join("")}</select></label>
     <label class="f" for="d-to">${f.type==="station"?"Station":"Destination area"}<input type="text" id="d-to" data-draft="to" value="${esc(f.to)}" placeholder="${f.type==="station"?"e.g. Russell Square":"e.g. Kentish Town"}" maxlength="40" autocomplete="off"></label>
     <label class="f" for="d-in">Leaving in<select id="d-in" data-draft="inMin">${[10,15,20,30,45].map(n=>`<option value="${n}"${+f.inMin===n?" selected":""}>${n} minutes</option>`).join("")}</select></label>
@@ -196,10 +249,16 @@ function sheetHTML(){
     <button class="btn line" data-act="report">Tell the event safety contact</button><p>${EVENT.contact}. Your group is not told who reported.</p>
     ${mine()?'<button class="btn line" data-act="leave">Leave this group quietly</button>':""}
     <div class="card" style="border-color:var(--alert)"><b>In immediate danger, call 999</b><p>British Transport Police: text 61016 from any station or train.</p></div>`;
-  }else if(S.sheet==="reset"){
-    b=`<h3>Reset the demo board</h3><p>Clears every group and restores the sample departures. Attendee passes are kept.</p>
+  }else if(S.sheet==="photo"){const p=S.photoDraft||(S.me.photoAt?S.photo:"");
+    b=`<h3>Take a photo inside the venue</h3><p>Take it now, with the event behind you. The group leader uses it to see you are really here, and your group uses it to find you at the meeting point.</p>
+    ${p?`<img class="shot" src="${esc(p)}" alt="Your venue photo">`:'<div class="shot empty">No photo yet</div>'}
+    <label class="btn ${S.photoDraft?"line":""}" for="photoIn" style="text-align:center">${p?"Retake photo":"Open camera"}</label>
+    ${S.photoDraft?'<button class="btn" data-act="photook">Use this photo</button>':""}
+    <p>Only a group leader you ask to join, and then your own group, can see it.</p>`;
+  }else if(S.sheet==="org"){
+    b=`<h3>Organiser sign-in</h3><p>For event staff. Shows passes, groups, check-ins, reports and private feedback.</p>
     <label class="f" for="rkey">Organiser key<input type="text" id="rkey" data-bind-s="rkey" value="${esc(S.rkey)}" autocomplete="off"></label>
-    <button class="btn warn" data-act="resetok">Reset the board</button>`;
+    <button class="btn" data-act="orgok">Open organiser view</button>`;
   }
   return `<div class="sheetwrap" data-act="close"><div class="sheet" role="dialog" aria-modal="true">${b}<button class="link" data-act="close" style="align-self:center">Close</button></div></div>`;
 }
@@ -207,10 +266,11 @@ let lastHTML="";
 function render(){
   const app=document.getElementById("app"),a=document.activeElement,fid=a&&a.id,sel=a&&a.selectionStart;
   const sc=app.querySelector(".scroll"),top=sc?sc.scrollTop:0,sh=app.querySelector(".sheet"),shTop=sh?sh.scrollTop:0;
-  const tabs=[["board","Board"],["group","My group"],["safety","Safety"]];
+  const tabs=[["board","Board"],["group","My group"],["safety","Safety"]];if(S.okey)tabs.push(["org","Organiser"]);
+  const md=mine(),nreq=md&&md.requests?md.requests.length:0;
   const html=`<header><div class="logo"><i><b></b><b></b><b></b></i>Convoy<span class="live${S.live?" on":""}">${S.live?"Live":"Offline"}</span></div><div class="ev"><b>${EVENT.name}, ends ${EVENT.ends}</b>${EVENT.venue}</div></header>
-    <div class="scroll">${S.tab==="board"?boardView():S.tab==="group"?groupView():safetyView()}</div>
-    <nav>${tabs.map(([k,l])=>`<button data-act="tab" data-v="${k}" aria-current="${S.tab===k}">${l}${k==="group"&&mine()?'<span class="dot"></span>':""}</button>`).join("")}</nav>
+    <div class="scroll">${S.tab==="board"?boardView():S.tab==="group"?groupView():S.tab==="org"?orgView():safetyView()}</div>
+    <nav>${tabs.map(([k,l])=>`<button data-act="tab" data-v="${k}" aria-current="${S.tab===k}">${l}${k==="group"&&nreq?`<span class="badge">${nreq}</span>`:k==="group"&&(md||S.me.pendingId)?'<span class="dot"></span>':""}</button>`).join("")}</nav>
     ${sheetHTML()}${S.toast?`<div class="toast" role="status">${esc(S.toast)}</div>`:""}`;
   if(html===lastHTML)return; // nothing changed, so leave the page alone and never swallow a tap
   lastHTML=html;app.innerHTML=html;
@@ -218,11 +278,17 @@ function render(){
   const nsh=app.querySelector(".sheet");if(nsh)nsh.scrollTop=shTop;
   if(fid){const el=document.getElementById(fid);if(el){el.focus();try{if(sel!=null&&el.setSelectionRange)el.setSelectionRange(sel,sel)}catch(e){}}}
 }
-async function doJoin(id){
-  const v=await api("join",{id,onward:S.me.onward});
-  if(v.ok){S.sheet=null;S.tab="group";const d=D(id);toast("You joined."+(d?" The group leaves at "+hhmm(d.at)+".":""))}
-  else if(v.err==="pass"){S.pending=id;S.sheet="pass"}
-  else if(v.err!=="net")toast(ERR[v.err]||"Could not join. Try again.");
+// Asking to join needs a pass, then a venue photo, then the leader's approval.
+async function proceed(){
+  const p=S.pending;if(!p)return;
+  if(!S.me.pass){S.sheet="pass";return}
+  if(!S.me.photoAt){S.photoDraft="";S.sheet="photo";return}
+  S.pending=null;
+  if(p==="create"){S.sheet="create";return}
+  const v=await api("request",{id:p,onward:S.me.onward});
+  if(v.ok){S.sheet=null;S.tab="group";toast("Request sent. The group leader decides who joins.")}
+  else if(v.err==="pass"||v.err==="photo"){if(v.err==="photo")S.me.photoAt=0;S.pending=p;return proceed()}
+  else if(v.err!=="net")toast(ERR[v.err]||"Could not send the request. Try again.");
 }
 const ACT={
   tab:e=>{S.tab=e.dataset.v;S.sheet=null},
@@ -230,19 +296,30 @@ const ACT={
   step:()=>{S.stepOnly=!S.stepOnly},
   open:e=>{S.openId=e.dataset.id;S.sheet="detail"},
   close:(e,ev)=>{if(ev.target===e)S.sheet=null},
-  join:e=>{if(!S.me.pass){S.pending=e.dataset.id;S.sheet="pass";return}return doJoin(e.dataset.id)},
+  join:e=>{S.pending=e.dataset.id;return proceed()},
+  cancel:async()=>{S.me.pendingId=null;const v=await api("cancel");if(v.ok){S.sheet=null;toast("Request cancelled.")}},
+  decide:async e=>{const ok=e.dataset.ok==="1",v=await api("decide",{k:e.dataset.k,ok});
+    if(v.ok)toast(ok?"Accepted. They are in your group now.":"Declined. They were told quietly.");else if(v.err!=="net")toast(ERR[v.err]||"Could not do that.")},
+  photo:()=>{S.photoDraft="";S.sheet="photo"},
+  photook:async()=>{const v=await api("photo",{photo:S.photoDraft});
+    if(v.ok){S.photo=S.photoDraft;ls.set("convoy-photo",S.photo);S.photoDraft="";S.sheet=null;toast("Venue photo saved.");await proceed()}
+    else if(v.err!=="net")toast(ERR[v.err]||"Could not save the photo.")},
+  orgopen:()=>{if(S.okey){S.tab="org";return}S.sheet="org"},
+  orgok:async()=>{const v=await api("admin",{key:S.rkey});if(v.admin){S.okey=S.rkey;S.rkey="";S.org=v.admin;S.sheet=null;S.tab="org"}else if(v.err!=="net")toast(ERR[v.err]||"Could not sign in.")},
+  revoke:async e=>{const v=await api("revoke",{key:S.okey,pid:e.dataset.pid});if(v.admin){S.org=v.admin;toast("Pass revoked. They are removed from every group.")}},
+  orgreset:async()=>{const v=await api("reset",{key:S.okey});if(v.ok){toast("Board cleared.");const a=await api("admin",{key:S.okey});if(a.admin)S.org=a.admin}},
   pass:()=>{S.sheet="pass"},
   passok:async()=>{const v=await api("pass",{code:S.code,name:S.pname});
-    if(v.ok){S.codeErr="";S.sheet=null;toast("Attendee pass active.");
-      if(S.pending==="create"){S.pending=null;S.sheet="create"}else if(S.pending){const p=S.pending;S.pending=null;await doJoin(p)}}
+    if(v.ok){S.codeErr="";S.sheet=null;toast("Attendee pass active.");await proceed()}
+    else if(v.err==="revoked")S.codeErr="This pass was revoked by the organisers. Speak to the organiser desk.";
     else if(v.err==="badcode")S.codeErr="That ticket code is not valid for this event. Ask at the organiser desk.";
     else if(v.err==="noname")S.codeErr="Enter the first name on your ticket.";
     else if(v.err==="used")S.codeErr="That ticket is already active on another phone. Ask at the organiser desk."},
-  create:()=>{if(!S.me.pass){S.pending="create";S.sheet="pass";return}S.sheet="create"},
+  create:()=>{S.pending="create";return proceed()},
   createok:async()=>{const f=S.draft;if(!f.to.trim()){toast(ERR.empty);return}
     const v=await api("create",{type:f.type,to:f.to,inMin:f.inMin,meet:f.meet,stepfree:f.stepfree,onward:S.me.onward});
-    if(v.ok){S.draft.to="";S.sheet=null;S.tab="group";toast("Your departure is on the board.")}
-    else if(v.err==="pass"){S.pending="create";S.sheet="pass"}else if(v.err!=="net")toast(ERR[v.err]||"Could not create it. Try again.")},
+    if(v.ok){S.draft.to="";S.sheet=null;S.tab="group";toast("Your group is on the board. You are the leader.")}
+    else if(v.err==="pass"||v.err==="photo"){if(v.err==="photo")S.me.photoAt=0;S.pending="create";return proceed()}else if(v.err!=="net")toast(ERR[v.err]||"Could not create it. Try again.")},
   here:()=>{const me=meIn(mine());return api("here",{on:!(me&&me.here)})},
   setoff:async()=>{const v=await api("setoff");if(v.ok)toast("Trip started for the whole group. Check in when you are home.");else if(v.err!=="net")toast(ERR[v.err]||"Could not set off.")},
   pairok:()=>{const me=meIn(mine());return api("pairok",{on:!(me&&me.pairOk)})},
@@ -253,8 +330,6 @@ const ACT={
   block:async e=>{const v=await api("block",{k:e.dataset.k});if(v.ok)toast(e.dataset.n+" is blocked and can't join your groups. Leave quietly if you want out now.")},
   help:()=>{S.sheet="help"},
   report:async()=>{const v=await api("report");S.sheet=null;if(v.ok)toast("Report logged for "+EVENT.contact+". Demo: there is no organiser inbox yet.")},
-  reset:()=>{S.sheet="reset"},
-  resetok:async()=>{const v=await api("reset",{key:S.rkey});if(v.ok){S.sheet=null;S.rkey="";S.tab="board";toast("Board reset.")}else if(v.err!=="net")toast(ERR[v.err]||"Could not reset.")},
   share:()=>{const d=mine();if(!d)return;const t=`I'm travelling home from ${EVENT.name} with a Convoy group (${title(d)}). I'll check in when I'm home.`;
     (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast("Trip message copied. Paste it to someone you trust.")).catch(()=>toast("Could not copy on this device.")).finally(render)}
 };
@@ -273,6 +348,13 @@ render();
 poll().then(()=>{if(!S.loaded){S.failed=true;render()}});
 setInterval(poll,2500);
 setInterval(()=>{const a=document.activeElement;if(!(a&&a.tagName==="SELECT"))render()},15000);
+
+// The camera input lives outside the app so a redraw never loses the photo being taken.
+document.getElementById("photoIn").addEventListener("change",async ev=>{
+  const f=ev.target.files&&ev.target.files[0];ev.target.value="";if(!f)return;
+  try{S.photoDraft=await shrink(f);if(S.sheet!=="photo")S.sheet="photo"}catch(e){toast("That photo did not work. Try taking it again.")}
+  render();
+});
 
 // Scan-to-join code for the big screen.
 (function(){const el=document.getElementById("qr");if(!el||typeof qrcode!=="function"||!/^https?:/.test(location.protocol))return;

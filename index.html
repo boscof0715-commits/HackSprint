@@ -127,6 +127,23 @@ ul.plain b{color:var(--ink)}
 .mini{border:1px solid var(--line);background:none;border-radius:999px;padding:5px 14px;font-weight:700;font-size:13px;color:var(--muted)}
 .mini.yes{background:var(--safe);border-color:var(--safe);color:#04261b}
 .mini.no{background:var(--alert);border-color:var(--alert);color:#2b0704}
+img.av{object-fit:cover;display:block}
+.av.big{width:76px;height:76px;border-radius:16px;font-size:26px;flex:none}
+.req{display:grid;grid-template-columns:76px 1fr;gap:12px;align-items:start;padding:10px 0;border-top:1px solid var(--line)}
+.req:first-of-type{border-top:0;padding-top:0}
+.req>div{display:grid;gap:8px}
+.req small{display:block;color:var(--muted);font-size:12px}
+.shot{width:100%;max-height:300px;object-fit:cover;border-radius:14px;border:1px solid var(--line)}
+.shot.empty{height:150px;display:grid;place-items:center;color:var(--muted);background:var(--raised)}
+.badge{display:inline-block;min-width:18px;padding:1px 5px;border-radius:999px;background:var(--amber);color:#201503;font-size:11px;margin-left:5px}
+.tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}
+.tile b{display:block;font:700 28px/1 var(--display);color:var(--amber);font-variant-numeric:tabular-nums}
+.tile span{font-size:12px;color:var(--muted)}
+.trip{display:grid;gap:6px;padding:10px 0;border-top:1px solid var(--line)}
+.trip:first-of-type{border-top:0}
+.trip small{color:var(--muted);font-size:12px}
+nav{grid-template-columns:none!important;grid-auto-flow:column;grid-auto-columns:1fr}
 .qr{margin-top:22px;display:flex;align-items:center;gap:14px;color:var(--muted);font-size:13.5px;max-width:300px}
 .qr:empty{display:none}
 .qr svg{flex:none;width:116px;height:116px;border-radius:10px;background:#fff}
@@ -140,13 +157,14 @@ ul.plain b{color:var(--ink)}
     <p>Convoy is a live departure board for one event. See who is leaving, when and from which door, then join with one tap and travel as a group.</p>
     <ol>
       <li><div><b>Browse privately</b><span>The board shows times, meeting points and headcounts. Never names.</span></div></li>
-      <li><div><b>Join with your attendee pass</b><span>Each pass is tied to a named ticket and one phone, so every trip is traceable. Groups set off with three or more.</span></div></li>
+      <li><div><b>Join with your attendee pass</b><span>Each pass is tied to a named ticket. To join a group you add a photo taken inside the venue, and the group leader accepts or declines.</span></div></li>
       <li><div><b>Leave together, check in at home</b><span>Station groups, walking groups and shared rides. The trip stays open until you mark yourself home.</span></div></li>
     </ol>
     <div class="qr" id="qr"></div>
-    <p class="note">Live prototype for HackSprint, Move track. Everyone on this link shares one board. Sample groups keep it populated, and anyone who joins is real. Demo pass code: HACK26.</p>
+    <p class="note">Live prototype for HackSprint, Move track. Everyone on this link shares one board, and every person on it is real. Demo ticket code: HACK26.</p>
   </aside>
   <main class="phone" id="app"></main>
+  <input type="file" id="photoIn" accept="image/*" capture="user" hidden>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script src="app.js"></script>

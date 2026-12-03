@@ -26,10 +26,12 @@ function bots(n) {
     .map((name) => ({ k: "b:" + name, n: name, bot: true, pairOk: true, onward: rnd(ONWARD), th: 1 + Math.floor(Math.random() * 14) }));
 }
 function seedDeps() {
+  // The board starts empty: real people create every group. Set SAMPLE_GROUPS=1 to pre-fill it with sample groups.
+  if (process.env.SAMPLE_GROUPS !== "1") return [];
   const t = Date.now();
   const d = (type, to, inMin, nBots, o = {}) => ({
     id: rid("s"), seed: true, nBots, type, to, at: t + inMin * MIN, meet: o.meet || MEETS[0], cap: o.cap || null,
-    stepfree: !!o.stepfree, info: o.info || "", fare: o.fare || 0, started: 0, code: mkCode(), members: bots(nBots),
+    stepfree: !!o.stepfree, info: o.info || "", fare: o.fare || 0, started: 0, code: mkCode(), members: bots(nBots), requests: [],
   });
   return [
     d("station", "King's Cross St Pancras", 6, 7, { stepfree: true, info: "12 min walk, step-free route checked by organisers" }),
@@ -44,6 +46,21 @@ function seedDeps() {
 }
 const freshState = (users = {}) => ({ rv: 0, deps: seedDeps(), users, blocks: {}, reports: [], feedback: [], tickets: {}, tseq: 2000 });
 // A group may set off with three or more people, or as a pair only when both have agreed.
+// Every group is private and has a leader who accepts or declines each request to join.
+function ensureLeader(d) {
+  if (d.members.some((m) => m.k === d.leader)) return;
+  const next = d.members.find((m) => !m.bot) || d.members[0];
+  d.leader = next ? next.k : null;
+}
+const isFull = (d) => (d.cap && d.members.length >= d.cap) || d.members.length >= 30;
+const dropRequests = (s, uid) => s.deps.forEach((d) => { d.requests = (d.requests || []).filter((r) => r.uid !== uid); });
+function accept(s, d, r) {
+  d.requests = d.requests.filter((x) => x !== r);
+  if (isFull(d) || d.started) return false;
+  leaveAll(s, r.uid);
+  d.members.push({ k: r.k, uid: r.uid, n: r.n, here: false, onward: r.onward, home: 0, pairOk: false });
+  return true;
+}
 const canGo = (d) => d.members.length >= MIN_GROUP || (d.members.length === 2 && d.members.every((m) => m.pairOk));
 
 async function persist() {
@@ -77,7 +94,7 @@ function normalize(s) {
     const real = d.members.filter((m) => !m.bot).length;
     if (d.seed) {
       if (real === 0 && (d.started || d.at < now - 2 * MIN)) {
-        d.at = now + (20 + Math.floor(Math.random() * 20)) * MIN; d.started = 0; d.code = mkCode();
+        d.at = now + (20 + Math.floor(Math.random() * 20)) * MIN; d.started = 0; d.code = mkCode(); d.requests = [];
         d.members = bots(Math.max(1, Math.min(d.nBots || 2, d.cap ? d.cap - 1 : 9, 1 + Math.floor(Math.random() * 3))));
         changed = true;
       }
@@ -86,12 +103,20 @@ function normalize(s) {
     if (real === 0 || d.at < now - 180 * MIN) { changed = true; return false; }
     return true;
   });
+  for (const d of s.deps) {
+    d.requests ||= [];
+    const before = d.leader; ensureLeader(d); if (d.leader !== before) changed = true;
+    // Sample groups are led by a sample person, who accepts after a few seconds so the demo keeps moving.
+    const lead = d.members.find((m) => m.k === d.leader);
+    if (lead && lead.bot) for (const r of [...d.requests]) if (now - r.at > 5000) { accept(s, d, r); changed = true; }
+  }
   return changed;
 }
 
 function view(s, uid) {
   const now = Date.now(), me = s.users[uid], mine = (d) => d.members.some((m) => m.uid === uid);
   const blocked = (me && s.blocks[me.pid]) || [];
+  const phAt = (m) => (m.uid && s.users[m.uid]?.photoAt) || 0;
   const deps = s.deps.filter((d) => !d.started || mine(d)).map((d) => {
     const left = (d.at - now) / MIN, isMine = mine(d), myFb = (isMine && d.members.find((m) => m.uid === uid).fb) || {};
     const here = (m) => (m.bot ? !!d.started || left < m.th : !!m.here);
@@ -101,16 +126,38 @@ function view(s, uid) {
       started: d.started || 0, joined: d.members.length, here: d.members.filter(here).length, mine: isMine,
       flagged: d.members.some((m) => blocked.includes(m.k)),
       need: Math.max(0, MIN_GROUP - d.members.length), canGo: canGo(d), code: isMine ? d.code : undefined,
-      members: isMine ? d.members.map((m) => ({ k: m.k, n: m.n, here: here(m), onward: m.onward, home: home(m), me: m.uid === uid, blocked: blocked.includes(m.k), pairOk: !!m.pairOk, fb: myFb[m.k] })) : undefined,
+      requested: (d.requests || []).some((r) => r.uid === uid), leaderMe: !!me && d.leader === me.pid,
+      requests: me && d.leader === me.pid ? (d.requests || []).map((r) => ({ k: r.k, n: r.n, at: r.at, onward: r.onward, ph: phAt(r) })) : undefined,
+      members: isMine ? d.members.map((m) => ({ k: m.k, n: m.n, here: here(m), onward: m.onward, home: home(m), me: m.uid === uid, blocked: blocked.includes(m.k), pairOk: !!m.pairOk, fb: myFb[m.k], leader: m.k === d.leader, ph: phAt(m) })) : undefined,
     };
   });
-  return { now, me: { pass: !!me?.pass, name: me?.name || "", ticket: me?.ticket || "", passAt: me?.passAt || 0 }, deps };
+  return { now, me: { pass: !!me?.pass, name: me?.name || "", ticket: me?.ticket || "", passAt: me?.passAt || 0, photoAt: me?.photoAt || 0,
+    pendingId: s.deps.find((d) => (d.requests || []).some((r) => r.uid === uid))?.id || null, declined: me?.declined || "" }, deps };
 }
 
-function leaveAll(s, uid) { s.deps.forEach((d) => { d.members = d.members.filter((m) => m.uid !== uid); }); }
+function leaveAll(s, uid) { s.deps.forEach((d) => { d.members = d.members.filter((m) => m.uid !== uid); ensureLeader(d); }); }
+const titleOf = (d) => (d.type === "station" ? d.to : d.type === "walk" ? "Walk to " + d.to : "Shared ride to " + d.to);
+
+// What the organisers see: real names and tickets, check-ins, reports and private feedback.
+function adminView(s) {
+  const byPid = {}; for (const u of Object.values(s.users)) byPid[u.pid] = u;
+  const who = (k) => { const u = byPid[k]; return u ? { n: u.name || "Guest", t: u.ticket || "" } : { n: String(k || "").replace(/^b:/, ""), t: "sample" }; };
+  const real = s.deps.flatMap((d) => d.members.filter((m) => !m.bot).map((m) => ({ d, m })));
+  const noCount = {}; for (const f of s.feedback || []) if (!f.ok) noCount[f.about] = (noCount[f.about] || 0) + 1;
+  return {
+    stats: { passes: Object.values(s.users).filter((u) => u.pass).length, inGroups: real.length,
+      travelling: real.filter((x) => x.d.started && !x.m.home).length, home: real.filter((x) => x.m.home).length },
+    trips: s.deps.filter((d) => d.members.some((m) => !m.bot)).map((d) => ({ title: titleOf(d), at: d.at, started: d.started || 0, code: d.code,
+      leader: who(d.leader).n, pending: (d.requests || []).length, samples: d.members.filter((m) => m.bot).length,
+      members: d.members.filter((m) => !m.bot).map((m) => ({ n: m.n, t: byPid[m.k]?.ticket || "", here: !!m.here, home: m.home || 0 })) })),
+    reports: (s.reports || []).slice(-30).reverse().map((r) => ({ at: r.at, by: who(r.by), trip: titleOf(s.deps.find((d) => d.id === r.dep) || { type: "station", to: "No group" }) })),
+    concerns: (s.feedback || []).filter((f) => !f.ok).slice(-30).reverse().map((f) => ({ at: f.at, about: who(f.about), by: who(f.by) })),
+    passes: Object.values(s.users).filter((u) => u.ticket).map((u) => ({ pid: u.pid, n: u.name, t: u.ticket, at: u.passAt, revoked: !!u.revoked, no: noCount[u.pid] || 0 })),
+  };
+}
 function addMember(s, d, uid, b) {
   const u = s.users[uid];
-  leaveAll(s, uid);
+  leaveAll(s, uid); dropRequests(s, uid);
   d.members.push({ k: u.pid, uid, n: u.name || "Guest", here: false, onward: ONWARD.includes(b.onward) ? b.onward : ONWARD[0], home: 0, pairOk: false });
 }
 
@@ -123,6 +170,7 @@ function apply(s, uid, b) {
     case "pass": {
       // The pass is tied to one named ticket and one phone. HS-1000 to HS-1099 are pre-issued tickets;
       // the demo code mints a fresh ticket so anyone can try it.
+      if (u.revoked) return "revoked";
       if (u.pass) return;
       const name = clean(b.name, 20), c = clean(b.code, 20).toUpperCase();
       s.tickets ||= {};
@@ -142,29 +190,64 @@ function apply(s, uid, b) {
       (s.feedback ||= []).push({ at: Date.now(), dep: myDep.id, by: u.pid, about: k, ok: !!b.ok }); s.feedback = s.feedback.slice(-500); return;
     }
     case "onward": if (meIn && ONWARD.includes(b.onward)) meIn.onward = b.onward; return;
-    case "join": {
+    case "photo": {
+      // A photo of yourself taken inside the venue. Only a group leader you apply to, and then your group, can see it.
+      const ph = String(b.photo || "");
+      if (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(ph) || ph.length > 90000) return "badphoto";
+      u.photo = ph; u.photoAt = Date.now(); return;
+    }
+    case "getphoto": {
+      const k = clean(b.k, 40), owner = Object.values(s.users).find((x) => x.pid === k);
+      const allowed = k === u.pid || s.deps.some((d) => (d.members.some((m) => m.uid === uid) && d.members.some((m) => m.k === k))
+        || (d.leader === u.pid && (d.requests || []).some((r) => r.k === k)));
+      b.out = { photo: allowed && owner ? owner.photo || "" : "" }; return;
+    }
+    case "request": {
       if (!u.pass) return "pass";
+      if (!u.photo) return "photo";
       const d = s.deps.find((x) => x.id === b.id);
       if (!d || d.started) return "gone";
       if (d === myDep) return;
+      if ((d.declined || []).includes(u.pid)) return "declined";
       const theirBlocks = d.members.some((m) => !m.bot && (s.blocks[m.k] || []).includes(u.pid));
-      if ((d.cap && d.members.length >= d.cap) || d.members.length >= 30 || theirBlocks) return "full";
-      addMember(s, d, uid, b); return;
+      if (isFull(d) || theirBlocks) return "full";
+      dropRequests(s, uid);
+      d.requests.push({ k: u.pid, uid, n: u.name || "Guest", at: Date.now(), onward: ONWARD.includes(b.onward) ? b.onward : ONWARD[0] });
+      u.declined = ""; return;
+    }
+    case "cancel": dropRequests(s, uid); return;
+    case "ackdecline": u.declined = ""; return;
+    case "decide": {
+      if (!myDep || myDep.leader !== u.pid) return "notleader";
+      const r = (myDep.requests || []).find((x) => x.k === clean(b.k, 40));
+      if (!r) return "gone";
+      if (b.ok) { if (isFull(myDep)) return "full"; accept(s, myDep, r); return; }
+      myDep.requests = myDep.requests.filter((x) => x !== r);
+      (myDep.declined ||= []).push(r.k);
+      const ru = s.users[r.uid]; if (ru) ru.declined = titleOf(myDep); return;
+    }
+    case "admin": if (clean(b.key, 40) !== RESET_KEY) return "badkey"; b.out = { admin: adminView(s) }; return;
+    case "revoke": {
+      if (clean(b.key, 40) !== RESET_KEY) return "badkey";
+      const e = Object.entries(s.users).find(([, x]) => x.pid === clean(b.pid, 40));
+      if (e) { e[1].pass = false; e[1].revoked = true; leaveAll(s, e[0]); dropRequests(s, e[0]); }
+      b.out = { admin: adminView(s) }; return;
     }
     case "create": {
       if (!u.pass) return "pass";
+      if (!u.photo) return "photo";
       const to = clean(b.to, 40); if (!to) return "empty";
       if (s.deps.length >= 60) return "busy";
       const type = TYPES.includes(b.type) ? b.type : "station", ride = type === "ride";
       const d = { id: rid("u"), seed: false, type, to, at: Date.now() + Math.max(5, Math.min(90, +b.inMin || 15)) * MIN,
         meet: MEETS.includes(b.meet) ? b.meet : MEETS[0], cap: ride ? 4 : null, stepfree: !!b.stepfree,
-        info: ride ? "One car, fare split evenly" : "Route set by the group starter", fare: ride ? 22 : 0, started: 0, code: mkCode(), members: [] };
-      s.deps.push(d); addMember(s, d, uid, b); return;
+        info: ride ? "One car, fare split evenly" : "Route set by the group starter", fare: ride ? 22 : 0, started: 0, code: mkCode(), members: [], requests: [], leader: u.pid };
+      s.deps.push(d); addMember(s, d, uid, b); d.leader = u.pid; return;
     }
-    case "leave": leaveAll(s, uid); return;
+    case "leave": leaveAll(s, uid); dropRequests(s, uid); return;
     case "here": if (meIn) meIn.here = !!b.on; return;
     case "setoff": if (myDep && !myDep.started) {
-      if (!canGo(myDep)) return "few"; myDep.started = Date.now(); myDep.members.forEach((m) => { m.here = true; }); } return;
+      if (!canGo(myDep)) return "few"; myDep.started = Date.now(); myDep.requests = []; myDep.members.forEach((m) => { m.here = true; }); } return;
     case "home": if (meIn) meIn.home = Date.now(); return;
     case "block": {
       const k = clean(b.k, 40); if (!k || k === u.pid) return;
@@ -186,8 +269,9 @@ async function handle(req) {
     const uid = clean(b.uid, 64); if (uid.length < 16) return { ok: false, err: "uid" };
     const s = await load(true); normalize(s);
     const err = apply(s, uid, b);
+    if (b.op === "getphoto" || b.op === "admin") return { ok: !err, err: err || null, ...(b.out || {}) };
     await persist();
-    return { ok: !err, err: err || null, ...view(mem, uid) };
+    return { ok: !err, err: err || null, ...(b.out || {}), ...view(mem, uid) };
   }
   const uid = clean(req.headers["x-convoy-uid"], 64);
   const s = await load(false);

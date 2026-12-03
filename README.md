@@ -10,10 +10,18 @@ A live departure board for one event. See who is leaving, when and from which do
 
 ## Demo
 
-- Attendee pass: enter a first name and the demo ticket `HACK26` (override with the `PASS_CODE` env var). It mints a ticket number for that phone. Tickets `HS-1000` to `HS-1099` are pre-issued and work on one phone only.
-- Safety rules: groups set off with three or more people, or as a pair when both agree. Members share a group code to check at the meeting point. After a trip, "Would you travel with them again?" answers go to the organisers only.
-- Reset the board from the Safety tab with the organiser key (`RESET_KEY` env var, default `RESET-CONVOY`).
-- Sample groups keep the board populated. Anyone who joins is a real person on the same link.
+The board starts empty. Every group on it is made by a real person.
+
+1. **Presenter:** open the link, tap "Start a departure", activate a pass (first name plus ticket code `HACK26`), take a venue photo, and create the group. You are its leader.
+2. **Audience:** open the same link, tap the group, activate a pass, take a photo inside the venue and tap "Ask to join".
+3. **Presenter:** requests appear at the top of "My group" with each person's name and photo. Accept or decline.
+4. Everyone in the group sees the same group code. Set off once three people are in (or two who both agree), then check in with "I'm home safe".
+
+Other details:
+
+- Tickets `HS-1000` to `HS-1099` work on one phone only, to show the "one ticket, one phone" check. `HACK26` mints a new ticket for any phone (override with `PASS_CODE`).
+- Organiser view: Safety tab, "Organiser sign-in", key `RESET-CONVOY` (override with `RESET_KEY`). It shows passes, groups, check-ins, reports and "would not travel again" answers, and can revoke a pass or clear the board.
+- Set `SAMPLE_GROUPS=1` to pre-fill the board with sample groups for testing alone.
 
 ## Work on it together
 
@@ -30,7 +38,7 @@ Where things live:
 - Wording, colours and layout: `index.html` (styles at the top) and `app.js` (each screen is one function: `boardView`, `groupView`, `safetyView`).
 - Event name, venue, meeting points, onward lines: the constants at the top of `app.js` and `api/state.js`.
 - Sample departures: `seedDeps()` in `api/state.js`.
-- Rules (who can join, blocking, pass check): `apply()` in `api/state.js`.
+- Rules (pass check, join requests, leader approval, blocking): `apply()` in `api/state.js`.
 
 ## Deploy
 
