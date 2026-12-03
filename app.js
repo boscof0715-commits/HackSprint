@@ -25,7 +25,7 @@ const S={
   me:{name:"",contact:"",onward:ONWARD[0],pass:false,ticket:"",passAt:0,photoAt:0,pendingId:null},
   photo:ls.get("convoy-photo")||"",photoDraft:"",okey:"",org:null,
   deps:[],loaded:false,live:false,
-  draft:{type:"station",to:"",inMin:"15",meet:MEETS[0],stepfree:false,fare:"",shot:""},authFor:null,code:"",pname:"",codeErr:"",rkey:"",viaQR:false,manual:false
+  draft:{type:"station",to:"",inMin:"15",meet:MEETS[0],stepfree:false,fare:"",shot:""},authFor:null,code:"",pname:"",codeErr:"",rkey:"",viaQR:false,manual:false,ticketDraft:""
 };
 try{const s=JSON.parse(ls.get("convoy-me")||"null");if(s){S.me.contact=s.contact||"";if(ONWARD.includes(s.onward))S.me.onward=s.onward}}catch(e){}
 // The venue QR code carries the check-in code in its link. Read it once, remember it, and tidy the address bar.
@@ -53,6 +53,13 @@ function shotOf(d){
   if(c===undefined){shotCache[d.id]="";api("getshot",{id:d.id}).then(v=>{if(v.shot&&/^data:image\/jpeg;base64,/.test(v.shot)){shotCache[d.id]=v.shot;render()}else delete shotCache[d.id]})}
   return c||"";
 }
+const ticketCache={};
+function ticketOf(r){
+  if(!r.tk)return "";
+  const c=ticketCache[r.k];
+  if(c===undefined){ticketCache[r.k]="";api("getticket",{k:r.k}).then(v=>{if(v.ticket&&/^data:image\/jpeg;base64,/.test(v.ticket)){ticketCache[r.k]=v.ticket;render()}else delete ticketCache[r.k]})}
+  return c||"";
+}
 const gbp=n=>"£"+Number(n).toFixed(2);
 // The fare block shown to riders: the leader's screenshot, the quoted price and what each person pays.
 function fareHTML(d,extra=0){
@@ -70,7 +77,7 @@ async function shrink(file,max=360,q=0.72){
 function apply(v,n){
   if(!v||!v.deps||n<applied)return;
   applied=n;OFF=v.now-Date.now();const prevDeps=S.deps;S.deps=v.deps;const had=S.me.pendingId,wasMine=prevDeps.some(d=>d.mine);
-  S.me.pass=v.me.pass;S.me.name=v.me.name;S.me.ticket=v.me.ticket;S.me.passAt=v.me.passAt;S.me.photoAt=v.me.photoAt;S.me.pendingId=v.me.pendingId;
+  S.me.pass=v.me.pass;S.me.name=v.me.name;S.me.ticket=v.me.ticket;S.me.passAt=v.me.passAt;S.me.photoAt=v.me.photoAt;S.me.pendingId=v.me.pendingId;S.me.via=v.me.via;
   if(had&&!S.me.pendingId&&!v.me.declined){
     if(S.deps.some(d=>d.mine)&&!wasMine){toast("You're in. The group leader accepted you.");S.tab="group"}
     else if(!wasMine)toast("That departure is no longer available.");
@@ -159,7 +166,7 @@ function groupView(){
   if((!d||!me)&&pd)return `<div class="lead"><h2>My group</h2></div><div class="card"><p>Request sent</p><h3>${esc(title(pd))}</h3>
     <div class="big">Waiting for the leader</div>
     <dl class="kv"><dt>Leaves</dt><dd>${hhmm(pd.at)}, in ${mins(pd.at)} min</dd><dt>Meet</dt><dd>${esc(pd.meet)}</dd></dl>
-    <p>The group leader can see your first name and your venue photo. You will be let in or told quietly if not.</p>
+    <p>The group leader can see your first name, your ticket and your venue photo. You will be let in or told quietly if not.</p>
     <button class="btn line" data-act="cancel">Cancel my request</button></div>`;
   if(!d||!me)return `<div class="lead"><h2>My group</h2></div><div class="card"><h3>You are not in a group yet</h3><p>Pick a departure on the board. You can leave again at any time and nobody is notified.</p><button class="btn" data-act="tab" data-v="board">See the board</button></div>`;
   if(me.home)return `<div class="card" style="border-color:var(--safe)"><h3>Home safe at ${hhmm(me.home)}</h3><p>Your group can see that you checked in.${S.me.contact?" In the live version "+esc(S.me.contact)+" gets a message too.":""}</p>
@@ -195,17 +202,18 @@ function groupView(){
     ${d.type==="station"?`<div class="card"><label class="f" for="onward">After the station I'm heading<select id="onward" data-bind="onward">${ONWARD.map(o=>`<option${o===me.onward?" selected":""}>${o}</option>`).join("")}</select></label>
       <p>${me.onward===ONWARD[0]?"Tell the group your onward line to find people going your way.":same?`<b style="color:var(--safe)">${same} ${same===1?"person continues":"people continue"} your way.</b> Stick together past the station.`:"Nobody else on that line in this group yet."}</p></div>`:""}
     ${d.leaderMe?`<div class="card" style="${d.requests&&d.requests.length?"border-color:var(--amber);order:-1":""}"><h3>Requests to join${d.requests&&d.requests.length?" ("+d.requests.length+")":""}</h3>
-      ${d.requests&&d.requests.length?d.requests.map(r=>`<div class="req">${avatar(r,true)}<div><b>${esc(r.n)}</b><small>Asked at ${hhmm(r.at)}. Venue photo taken at ${r.ph?hhmm(r.ph):"unknown"}.</small>
+      ${d.requests&&d.requests.length?d.requests.map(r=>`<div class="req">${avatar(r,true)}<div><b>${esc(r.n)}</b><small>Asked at ${hhmm(r.at)}. Venue photo taken at ${r.ph?hhmm(r.ph):"unknown"}. ${r.via==="ticket"?"Checked in with a ticket, shown below.":"Checked in with the venue code."}</small>
+        ${r.tk?(ticketOf(r)?`<img class="shot tk" src="${esc(ticketOf(r))}" alt="Ticket shown by ${esc(r.n)}">`:'<div class="shot empty tk">Loading ticket</div>'):""}
         <div class="btns"><button class="btn safe" data-act="decide" data-k="${esc(r.k)}" data-ok="1">Accept</button><button class="btn line" data-act="decide" data-k="${esc(r.k)}" data-ok="0">Decline</button></div></div></div>`).join("")
-      :"<p>You lead this group, so you decide who joins. People who ask appear here with their name and a photo taken inside the venue.</p>"}</div>`:""}
+      :"<p>You lead this group, so you decide who joins. People who ask appear here with their name, their ticket and a photo taken inside the venue.</p>"}</div>`:""}
     <div class="card"><h3>${d.joined} in this group, ${d.here} at the meeting point</h3>
       <div>${[...d.members].sort((a,b)=>(b.me?1:0)-(a.me?1:0)).map(x=>memberRow(x,d)).join("")}</div></div>`;
 }
 function safetyView(){
   return `<div class="lead"><h2>Safety</h2></div>
   <div class="card" style="${S.me.pass?"border-color:var(--safe)":""}"><div class="dest">${ic("shield")}${S.me.pass?"Attendee pass active":"No attendee pass yet"}</div>
-    ${S.me.pass?`<dl class="kv"><dt>Pass number</dt><dd>${esc(S.me.ticket)}</dd><dt>Name</dt><dd>${esc(S.me.name)}</dd><dt>Checked in</dt><dd>${hhmm(S.me.passAt)}, on this phone only</dd></dl>`:""}
-    <p>You get a pass by scanning the Sameway QR code inside the venue, so only people who are really here can join groups. One pass per phone, and your name is locked once it is set.</p>
+    ${S.me.pass?`<dl class="kv"><dt>Pass number</dt><dd>${esc(S.me.ticket)}</dd><dt>Name</dt><dd>${esc(S.me.name)}</dd><dt>Proof</dt><dd>${S.me.via==="ticket"?"Your ticket image":"Venue code"}</dd><dt>Checked in</dt><dd>${hhmm(S.me.passAt)}, on this phone only</dd></dl>`:""}
+    <p>You get a pass by showing your ticket for this event. A group leader sees your ticket and your venue photo before letting you in. One pass per phone, and your name is locked once it is set.</p>
     ${S.me.pass?"":'<button class="btn" data-act="pass">Enter pass code</button>'}</div>
   <div class="card"><h3>Your venue photo</h3>
     <div class="req">${S.photo&&S.me.photoAt?`<img class="av big" src="${esc(S.photo)}" alt="">`:'<div class="av big">?</div>'}<div><p>${S.me.photoAt?"Taken at "+hhmm(S.me.photoAt)+". ":""}A photo of you inside the venue. Only a group leader you ask to join, and then your group, can see it.</p>
@@ -217,7 +225,7 @@ function safetyView(){
     <li><b>Private browsing.</b> The board shows counts, never names or faces.</li>
     <li><b>Never two strangers alone.</b> Groups set off with three or more, or as a pair only when both agree.</li>
     <li><b>Group code.</b> Everyone in your group shows the same code at the meeting point.</li>
-    <li><b>Traceable.</b> Every pass comes from a check-in at the venue, and every trip is logged for the organisers.</li>
+    <li><b>Ticket and photo.</b> Everyone shows a ticket for this event and a photo taken inside it before a leader lets them in.</li>
     <li><b>Fixed times.</b> Groups leave on the minute, so you can still make your train if nobody joins.</li>
     <li><b>Quiet exit.</b> Leave or block without anyone being told.</li>
     <li><b>Open until home.</b> The trip closes only when you check in.</li></ul></div>
@@ -250,7 +258,7 @@ function sheetHTML(){
     ${d.mine?'<button class="btn" data-act="tab" data-v="group">Open my group</button>':full(d)?'<button class="btn" disabled>Car is full</button>':
       d.requested?'<button class="btn" disabled>Request pending</button><button class="btn line" data-act="cancel">Cancel my request</button>':
       `<button class="btn" data-act="join" data-id="${esc(d.id)}">Ask to join</button>`}
-    <p>This is a private group. The leader sees your first name and a photo of you taken inside the venue, then accepts or declines. Everyone inside checked in at the venue.${d.need&&!d.mine?" This group sets off once it has three people.":""}</p>`;
+    <p>This is a private group. The leader sees your first name, your ticket and a photo of you taken inside the venue, then accepts or declines. Everyone inside has shown a ticket for this event.${d.need&&!d.mine?" This group sets off once it has three people.":""}</p>`;
   }else if(S.sheet==="pass"){
     // Scanning the QR code inside the venue is the check-in. Typing a code is only the fallback.
     b=S.viaQR&&!S.manual?`<h3>You're checked in at ${EVENT.name}</h3><p>You scanned the ${EVENT.name} code inside the venue, so we know you are here. Add your first name and you are ready.</p>
@@ -258,12 +266,20 @@ function sheetHTML(){
     ${S.codeErr?`<p style="color:var(--alert)">${esc(S.codeErr)}</p>`:""}
     <button class="btn" data-act="passok">Get my pass</button>
     <button class="link" data-act="manual" style="align-self:center">Enter a code by hand instead</button>`
-    :`<h3>Scan the code at the venue</h3><p>Look for the Sameway QR code on the posters and screens inside ${EVENT.name}. Scanning it with your phone camera checks you in. Only people who are here can join groups.</p>
-    <p>Can't scan? Ask staff for the venue code and type it here.</p>
+    :S.manual?`<h3>Enter a venue code</h3><p>Some venues show a Sameway code on posters or screens. If yours does, type it here.</p>
     <label class="f" for="pname">Your first name<input type="text" id="pname" data-bind-s="pname" value="${esc(S.pname)}" placeholder="e.g. Alex" maxlength="20" autocomplete="off"></label>
-    <label class="f" for="code">Venue code<input type="text" id="code" data-bind-s="code" value="${esc(S.manual?S.code:"")}" placeholder="Shown on the venue posters" autocomplete="off" autocapitalize="characters"></label>
+    <label class="f" for="code">Venue code<input type="text" id="code" data-bind-s="code" value="${esc(S.code)}" placeholder="Shown on the venue posters" autocomplete="off" autocapitalize="characters"></label>
     ${S.codeErr?`<p style="color:var(--alert)">${esc(S.codeErr)}</p>`:""}
-    <button class="btn" data-act="passok">Get my pass</button>`;
+    <button class="btn" data-act="passok">Get my pass</button>
+    <button class="link" data-act="useticket" style="align-self:center">Use my ticket instead</button>`
+    :`<h3>Show your ticket</h3><p>Add a screenshot or photo of your ${EVENT.name} ticket. The group leader sees it when you ask to join, to check you are at the same event.</p>
+    <p class="rule">Cover or crop out the barcode or QR code first, so nobody can copy your ticket.</p>
+    <label class="f" for="pname">Your first name<input type="text" id="pname" data-bind-s="pname" value="${esc(S.pname)}" placeholder="e.g. Alex" maxlength="20" autocomplete="off"></label>
+    ${S.ticketDraft?`<img class="shot" src="${esc(S.ticketDraft)}" alt="Your ticket">`:""}
+    <label class="btn ${S.ticketDraft?"line":""}" for="ticketIn" style="text-align:center">${S.ticketDraft?"Change ticket image":"Add ticket screenshot or photo"}</label>
+    ${S.codeErr?`<p style="color:var(--alert)">${esc(S.codeErr)}</p>`:""}
+    ${S.ticketDraft?'<button class="btn" data-act="passok">Get my pass</button>':""}
+    <button class="link" data-act="manual" style="align-self:center">I have a venue code instead</button>`;
   }else if(S.sheet==="create"){const f=S.draft;
     b=`<h3>Start a departure</h3><p>It goes on the board with a fixed time. You lead the group and approve everyone who asks to join. Others see the headcount, not your name.</p>
     <label class="f" for="d-type">Type<select id="d-type" data-draft="type">${Object.keys(TYPE).map(k=>`<option value="${k}"${f.type===k?" selected":""}>${TYPE[k].label}</option>`).join("")}</select></label>
@@ -351,12 +367,16 @@ const ACT={
   revoke:async e=>{const v=await api("revoke",{key:S.okey,pid:e.dataset.pid});if(v.admin){S.org=v.admin;toast("Pass revoked. They are removed from every group.")}},
   orgreset:async()=>{const v=await api("reset",{key:S.okey});if(v.ok){toast("Board cleared.");const a=await api("admin",{key:S.okey});if(a.admin)S.org=a.admin}},
   pass:()=>{S.sheet="pass"},
-  manual:()=>{S.manual=true;S.code="";S.codeErr=""},
+  manual:()=>{S.manual=true;S.viaQR=false;S.code="";S.codeErr=""},
+  useticket:()=>{S.manual=false;S.viaQR=false;S.codeErr=""},
   poster:()=>{document.getElementById("poster").hidden=!document.getElementById("poster").hidden},
-  passok:async()=>{const v=await api("pass",{code:S.code,name:S.pname});if(v.ok){S.manual=false}
+  passok:async()=>{const byTicket=!S.manual&&!S.viaQR;
+    if(byTicket&&!S.ticketDraft){S.codeErr="Add your ticket screenshot or photo first.";return}
+    const v=await api("pass",byTicket?{name:S.pname,ticket:S.ticketDraft}:{code:S.code,name:S.pname});if(v.ok){S.manual=false;S.ticketDraft=""}
+    if(v.err==="badticket")S.codeErr="That image did not work. Try another screenshot or photo.";
     if(v.ok){S.codeErr="";S.sheet=null;toast("Attendee pass active.");await proceed()}
     else if(v.err==="revoked")S.codeErr="This pass was revoked by the organisers. Speak to the organiser desk.";
-    else if(v.err==="badcode"){S.codeErr="That code is not valid for this event. Scan the QR code inside the venue, or ask staff.";S.manual=true}
+    else if(v.err==="badcode"){S.codeErr="That code is not valid for this event. Check it, or use your ticket instead.";S.viaQR=false;S.manual=true}
     else if(v.err==="noname")S.codeErr="Enter your first name.";
     else if(v.err==="used")S.codeErr="That code is already in use on another phone. Ask staff for help."},
   create:()=>{S.pending="create";return proceed()},
@@ -402,6 +422,11 @@ document.getElementById("photoIn").addEventListener("change",async ev=>{
   render();
 });
 
+document.getElementById("ticketIn").addEventListener("change",async ev=>{
+  const f=ev.target.files&&ev.target.files[0];ev.target.value="";if(!f)return;
+  try{S.ticketDraft=await shrink(f,900,0.7);S.codeErr=""}catch(e){toast("That image did not work. Try another screenshot or photo.")}
+  render();
+});
 document.getElementById("shotIn").addEventListener("change",async ev=>{
   const f=ev.target.files&&ev.target.files[0];ev.target.value="";if(!f)return;
   try{S.draft.shot=await shrink(f,900,0.7)}catch(e){toast("That screenshot did not work. Try another image.")}
@@ -411,6 +436,6 @@ document.getElementById("shotIn").addEventListener("change",async ev=>{
 // The venue poster: one QR code that opens the board and checks the person in. Tap it to show it full screen.
 (function(){const el=document.getElementById("qr"),big=document.getElementById("posterqr");
   if(!el||typeof qrcode!=="function"||!/^https?:/.test(location.protocol))return;
-  try{const q=qrcode(0,"M");q.addData(location.origin+location.pathname+"?v=HACK26");q.make();
-    el.innerHTML=`<button class="qrbtn" data-act="poster" aria-label="Show the venue poster full screen">${q.createSvgTag({cellSize:4,margin:2})}</button><span><b>Venue poster.</b> Scan to check in and open the board. Tap the code to show it full screen.</span>`;
+  try{const q=qrcode(0,"M");q.addData(location.origin+location.pathname);q.make();
+    el.innerHTML=`<button class="qrbtn" data-act="poster" aria-label="Show the venue poster full screen">${q.createSvgTag({cellSize:4,margin:2})}</button><span><b>Scan to open Sameway.</b> Tap the code to show it full screen.</span>`;
     if(big)big.innerHTML=q.createSvgTag({cellSize:8,margin:2})}catch(e){}})();

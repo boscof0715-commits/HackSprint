@@ -140,11 +140,11 @@ function view(s, uid) {
       need: Math.max(0, MIN_GROUP - d.members.length), canGo: canGo(d), code: isMine ? d.code : undefined,
       hasShot: !!d.shot, maxShare: d.fare ? maxShare(d) : 0, pay: isMine ? d.pay || null : undefined,
       requested: (d.requests || []).some((r) => r.uid === uid), leaderMe: !!me && d.leader === me.pid,
-      requests: me && d.leader === me.pid ? (d.requests || []).map((r) => ({ k: r.k, n: r.n, at: r.at, onward: r.onward, ph: phAt(r) })) : undefined,
+      requests: me && d.leader === me.pid ? (d.requests || []).map((r) => ({ k: r.k, n: r.n, at: r.at, onward: r.onward, ph: phAt(r), via: s.users[r.uid]?.via || "venue", tk: !!s.users[r.uid]?.ticketShot })) : undefined,
       members: isMine ? d.members.map((m) => ({ k: m.k, n: m.n, here: here(m), onward: m.onward, home: home(m), me: m.uid === uid, blocked: blocked.includes(m.k), pairOk: !!m.pairOk, fb: myFb[m.k], leader: m.k === d.leader, ph: phAt(m), auth: m.auth || 0, paid: m.paid || 0 })) : undefined,
     };
   });
-  return { now, me: { pass: !!me?.pass, name: me?.name || "", ticket: me?.ticket || "", passAt: me?.passAt || 0, photoAt: me?.photoAt || 0,
+  return { now, me: { pass: !!me?.pass, name: me?.name || "", ticket: me?.ticket || "", passAt: me?.passAt || 0, photoAt: me?.photoAt || 0, via: me?.via || "",
     pendingId: s.deps.find((d) => (d.requests || []).some((r) => r.uid === uid))?.id || null, declined: me?.declined || "" }, deps };
 }
 
@@ -185,15 +185,24 @@ function apply(s, uid, b) {
       // the demo code mints a fresh ticket so anyone can try it.
       if (u.revoked) return "revoked";
       if (u.pass) return;
-      const name = clean(b.name, 20), c = clean(b.code, 20).toUpperCase();
+      const name = clean(b.name, 20), c = clean(b.code, 20).toUpperCase(), tk = String(b.ticket || "");
       s.tickets ||= {};
+      // Works without the venue: a photo or screenshot of the person's own ticket. The group leader sees it
+      // next to the venue photo when this person asks to join.
+      if (tk) {
+        if (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(tk) || tk.length > 300000) return "badticket";
+        if (!name) return "noname";
+        s.tseq = (s.tseq || 2000) + 1;
+        u.ticketShot = tk; u.via = "ticket"; u.pass = true; u.ticket = "T-" + s.tseq; u.passAt = Date.now(); u.name = name;
+        s.tickets[u.ticket] = u.pid; return;
+      }
       if (!name && (c === PASS_CODE || /^HS-10\d\d$/.test(c))) return "noname";
       let ref;
       if (c === PASS_CODE) { s.tseq = (s.tseq || 2000) + 1; ref = "HS-" + s.tseq; }
       else if (/^HS-10\d\d$/.test(c)) { if (s.tickets[c] && s.tickets[c] !== u.pid) return "used"; ref = c; }
       else return "badcode";
       if (!name) return "noname";
-      s.tickets[ref] = u.pid; u.pass = true; u.ticket = ref; u.passAt = Date.now(); u.name = name; return;
+      s.tickets[ref] = u.pid; u.pass = true; u.ticket = ref; u.passAt = Date.now(); u.name = name; u.via = "venue"; return;
     }
     case "pairok": if (meIn) meIn.pairOk = !!b.on; return;
     case "feedback": {
@@ -212,6 +221,12 @@ function apply(s, uid, b) {
     case "getshot": {
       const d = s.deps.find((x) => x.id === b.id);
       b.out = { shot: u.pass && d ? d.shot || "" : "" }; return;
+    }
+    case "getticket": {
+      // Only the leader of a group this person is asking to join may see their ticket.
+      const k = clean(b.k, 40), owner = Object.values(s.users).find((x) => x.pid === k);
+      const allowed = k === u.pid || s.deps.some((d) => d.leader === u.pid && (d.requests || []).some((r) => r.k === k));
+      b.out = { ticket: allowed && owner ? owner.ticketShot || "" : "" }; return;
     }
     case "getphoto": {
       const k = clean(b.k, 40), owner = Object.values(s.users).find((x) => x.pid === k);
@@ -291,7 +306,7 @@ async function handle(req) {
     const uid = clean(b.uid, 64); if (uid.length < 16) return { ok: false, err: "uid" };
     const s = await load(true); normalize(s);
     const err = apply(s, uid, b);
-    if (b.op === "getphoto" || b.op === "getshot" || b.op === "admin") return { ok: !err, err: err || null, ...(b.out || {}) };
+    if (b.op === "getphoto" || b.op === "getticket" || b.op === "getshot" || b.op === "admin") return { ok: !err, err: err || null, ...(b.out || {}) };
     await persist();
     return { ok: !err, err: err || null, ...(b.out || {}), ...view(mem, uid) };
   }

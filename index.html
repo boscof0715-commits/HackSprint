@@ -143,6 +143,8 @@ img.av{object-fit:cover;display:block}
 .poster svg{width:min(56vh,80vw);height:min(56vh,80vw);background:#fff;border-radius:18px}
 .poster p{font-size:clamp(16px,2.2vw,24px);max-width:30ch;margin:0}
 .poster span{color:var(--muted);font-size:13px}
+.shot.tk{max-height:240px;object-fit:contain;background:#000}
+.shot.empty.tk{height:90px}
 .fare{display:grid;gap:10px}
 .fare .shot{max-height:340px;object-fit:contain;background:#000}
 p.rule{color:var(--muted);font-size:13.5px}
@@ -168,7 +170,7 @@ nav{grid-template-columns:none!important;grid-auto-flow:column;grid-auto-columns
     <p>Sameway is a live departure board for one event. See who is leaving, when and from which door, then join with one tap and travel as a group.</p>
     <ol>
       <li><div><b>Browse privately</b><span>The board shows times, meeting points and headcounts. Never names.</span></div></li>
-      <li><div><b>Check in by scanning at the venue</b><span>Scan the QR code inside the venue to check in. To join a group you add a photo taken there, and the group leader accepts or declines.</span></div></li>
+      <li><div><b>Show your ticket</b><span>Add a screenshot of your ticket and a photo taken inside the event. The group leader sees both, then accepts or declines.</span></div></li>
       <li><div><b>Leave together, check in at home</b><span>Station groups, walking groups and shared rides. The trip stays open until you mark yourself home.</span></div></li>
     </ol>
     <div class="qr" id="qr"></div>
@@ -177,10 +179,11 @@ nav{grid-template-columns:none!important;grid-auto-flow:column;grid-auto-columns
   <main class="phone" id="app"></main>
   <input type="file" id="photoIn" accept="image/*" capture="user" hidden>
   <input type="file" id="shotIn" accept="image/*" hidden>
+  <input type="file" id="ticketIn" accept="image/*" hidden>
   <div class="poster" id="poster" data-act="poster" hidden>
     <h2>Getting home from HackSprint?</h2>
     <div id="posterqr"></div>
-    <p>Scan with your phone camera to check in and find a group going your way.</p>
+    <p>Scan with your phone camera to find a group going your way.</p>
     <span>Sameway. Tap anywhere to close.</span>
   </div>
 </div>
